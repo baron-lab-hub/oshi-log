@@ -1,0 +1,24 @@
+{
+  "name": "推しログ！",
+  "short_name": "推しログ！",
+  "description": "推し活の支出・予算・抽選・予定・思い出記録をまとめて管理できるアプリ",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#faf8f4",
+  "theme_color": "#E8C443",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
