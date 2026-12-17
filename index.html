@@ -10,7 +10,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
-<title>推しログ！ Ver.0.5</title>
+<title>推しログ！</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   html, body {
@@ -546,7 +546,7 @@
 <header>
   <div>
     <h1>♡ 推しログ！</h1>
-    <small>OSHI LOG! · Ver.0.5</small>
+    <small>推しとの生活を、ひとつに。</small>
   </div>
   <button type="button" id="eye" onclick="hiddenMoney=!hiddenMoney;render()">金額表示切替</button>
 </header>
@@ -1758,8 +1758,8 @@ function render(){
         }).join('')||'<p class="muted" style="margin:8px 0 0">未登録</p>'}
         <div class="edit-box" style="margin-top:10px">
           <b style="font-size:14px">＋ 新しい推しを追加</b>
-          <label>名前</label><input id="oname" placeholder="例: あきちゃん">
-          <label>所属グループ</label><input id="ogroup" placeholder="例: ○○グループ">
+          <label>名前</label><input id="oname">
+          <label>所属グループ</label><input id="ogroup">
           <label>推しカラー</label><select id="ocolor">${colors.map((c,i)=>`<option value="${c}">${colorNames[i]}</option>`).join('')}</select>
           <p style="margin-bottom:0"><button type="button" onclick="addOshi()">推しを追加</button></p>
         </div>
