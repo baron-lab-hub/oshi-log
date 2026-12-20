@@ -579,7 +579,7 @@
 // 定数・初期データ定義
 // =========================
 const $=id=>document.getElementById(id);
-const APP_VERSION='0.9.3';
+const APP_VERSION='0.9.4';
 const IDB_NAME='oshilog-db';
 const IDB_VERSION=1;
 const IDB_STORE='state';
@@ -2080,10 +2080,24 @@ function updateEntryMode(){
   $('e-total-fields').hidden=!total;$('e-detail-fields').hidden=total;
   updateEntryCalcPreview();
 }
+function togglePerformanceMode(){
+  const multi=$('e-performance-mode').value==='multi';
+  $('e-batch').hidden=!multi;
+  $('e-extra').querySelectorAll('input,select').forEach(el=>el.disabled=!multi);
+  updateEntryCalcPreview();
+}
 function addExtraPerformance(){
   const row=document.createElement('div');row.className='preview-box extra-performance';
-  row.innerHTML=`<label>公演名（空欄なら共通名）</label><input class="x-name"><label>開催日</label><input class="x-date" type="date"><label>申込口数</label><input class="x-count" type="number" min="1" step="1" value="1" required><label>申込合計金額（手数料込み・円）</label><input class="x-total" type="number" min="0" step="1" required><button type="button" onclick="this.parentElement.remove();updateEntryCalcPreview()">この公演を削除</button>`;
-  row.addEventListener('input',updateEntryCalcPreview);$('e-extra').appendChild(row);updateEntryCalcPreview();
+  const count=Number($('e-applyCount').value||1), mode=$('e-mode').value;
+  const amount=mode==='total'?Number($('e-total').value||0):Number($('e-unitPrice').value||0)*count+Number($('e-fee').value||0);
+  row.innerHTML=`<label>公演名（空欄なら共通名）</label><input class="x-name"><label>開催日</label><input class="x-date" type="date"><label>申込口数</label><input class="x-count" type="number" min="1" step="1" value="${count}" required><label>金額入力方法</label><select class="x-mode"><option value="total">まとめて入力</option><option value="detail">内訳を入力</option></select><div class="x-total-box"><label>申込合計金額（手数料込み・円）</label><input class="x-total" type="number" min="0" step="1" value="${amount}"></div><div class="x-detail-box"><label>チケット単価（円）</label><input class="x-unit" type="number" min="0" step="1" value="${Number($('e-unitPrice').value||0)}"><label>手数料（全口分・円）</label><input class="x-fee" type="number" min="0" step="1" value="${Number($('e-fee').value||0)}"></div><button type="button" onclick="this.parentElement.remove();updateEntryCalcPreview()">この公演を削除</button>`;
+  row.querySelector('.x-mode').value=mode;
+  const refresh=()=>{const t=row.querySelector('.x-mode').value==='total';row.querySelector('.x-total-box').hidden=!t;row.querySelector('.x-detail-box').hidden=t;updateEntryCalcPreview()};
+  row.addEventListener('input',refresh);row.addEventListener('change',refresh);$('e-extra').appendChild(row);refresh();
+}
+function extraPerformances(){
+  if($('e-performance-mode')?.value!=='multi')return [];
+  return [...document.querySelectorAll('#e-extra .extra-performance')].map(r=>({eventName:r.querySelector('.x-name').value.trim()||$('e-eventName').value.trim(),eventDate:r.querySelector('.x-date').value,applyCount:Number(r.querySelector('.x-count').value),amountMode:r.querySelector('.x-mode').value,totalAmount:Number(r.querySelector('.x-total').value),unitPrice:Number(r.querySelector('.x-unit').value),fee:Number(r.querySelector('.x-fee').value)}));
 }
 function updateEntryCalcPreview(){
   const unitPrice=Math.max(0,parseInt($('e-unitPrice')?.value,10)||0);
@@ -2092,7 +2106,7 @@ function updateEntryCalcPreview(){
   const fee=Math.max(0,parseInt($('e-fee')?.value,10)||0);
   const total=$('e-mode')?.value==='total';
   const maxC=total?Number($('e-total').value||0):(unitPrice*applyCount)+fee;
-  const extra=[...document.querySelectorAll('#e-extra .x-total')].reduce((a,x)=>a+Number(x.value||0),0);
+  const extra=extraPerformances().reduce((a,x)=>a+(x.amountMode==='total'?x.totalAmount:x.unitPrice*x.applyCount+x.fee),0);
   if($('e-batch-total'))$('e-batch-total').textContent=yen(maxC+extra);
   if($('prev-max'))$('prev-max').textContent=yen(maxC);
   if($('prev-win')){
@@ -2115,6 +2129,7 @@ function openEntryForm(id){
   $('main').innerHTML=`<div class="card">
     <h2>${id?'エントリー編集':'エントリー登録'}</h2>
     <form onsubmit="event.preventDefault();submitEntry()">
+      ${id?'':`<label>登録方法</label><select id="e-performance-mode" onchange="togglePerformanceMode()"><option value="single">単独公演</option><option value="multi">複数公演</option></select>`}
       <label>イベント名 *</label>
       <input id="e-eventName" required value="${esc(e.eventName)}" placeholder="例: 1st Anniversary Live">
 
@@ -2185,6 +2200,7 @@ function openEntryForm(id){
         <p><span class="muted">当選時支払額</span><b id="prev-win">未確定</b></p>
       </div>
 
+      ${id?'':`<div class="preview-box" id="e-batch" hidden><b>複数公演の一括登録</b><p class="muted">1公演目の金額・口数を入力してから公演を追加してください。追加公演は共通の推し・申込日時・当落日時・支払期限・URL・メモを引き継ぎ、個別の抽選データとして保存します。</p><div id="e-extra"></div><button type="button" onclick="addExtraPerformance()">＋ 公演を追加</button><p>全公演の最大支出見込額 <b id="e-batch-total"></b></p></div>`}
       <div class="row" style="margin-top:12px">
         <label style="margin:0">関連URL</label>
         <button type="button" class="sm ghost" onclick="addUrlRow('entry-urls')">＋ URLを追加</button>
@@ -2194,7 +2210,7 @@ function openEntryForm(id){
       <label>メモ</label>
       <textarea id="e-memo">${esc(e.memo)}</textarea>
 
-      ${id?'':`<div class="preview-box"><b>複数公演の一括登録</b><p class="muted">追加公演は共通の推し・申込日時・当落日時・支払期限・URL・メモを引き継ぎ、個別の抽選データとして保存します。</p><div id="e-extra"></div><button type="button" onclick="addExtraPerformance()">＋ 公演を追加</button><p>全公演の最大支出見込額 <b id="e-batch-total"></b></p></div>`}
+
       <p><button type="submit" class="primary">保存する</button></p>
       <button type="button" onclick="go(2)">戻る</button>
     </form>
@@ -2219,9 +2235,10 @@ function submitEntry(){
   const winCount=rawWin===''?null:Number(rawWin);
   const fee=Number($('e-fee').value||0);
   const amountMode=$('e-mode').value,totalAmount=Number($('e-total').value||0),actualAmount=$('e-actual').value===''?null:Number($('e-actual').value);
-  const extras=[...document.querySelectorAll('#e-extra .extra-performance')].map(r=>({eventName:r.querySelector('.x-name').value.trim()||eventName,eventDate:r.querySelector('.x-date').value,applyCount:Number(r.querySelector('.x-count').value),totalAmount:Number(r.querySelector('.x-total').value)}));
+  const extras=extraPerformances();
+  if($('e-performance-mode')?.value==='multi'&&!extras.length)return notify('追加公演を登録してください');
   if(extras.length&&!['申込予定','抽選待ち'].includes(status))return notify('一括登録は申込予定または抽選待ちで登録してください');
-  if(extras.some(x=>!Number.isSafeInteger(x.applyCount)||x.applyCount<1||!Number.isSafeInteger(x.totalAmount)||x.totalAmount<0))return notify('追加公演の金額・口数を確認してください');
+  if(extras.some(x=>!Number.isSafeInteger(x.applyCount)||x.applyCount<1||!Number.isSafeInteger(x.totalAmount)||x.totalAmount<0||!Number.isSafeInteger(x.unitPrice)||x.unitPrice<0||!Number.isSafeInteger(x.fee)||x.fee<0))return notify('追加公演の金額・口数を確認してください');
   if(amountMode==='total'&&(!Number.isSafeInteger(totalAmount)||totalAmount<0||(actualAmount!==null&&(!Number.isSafeInteger(actualAmount)||actualAmount<0))))return notify('合計金額を確認してください');
   if(winCount!==null&&winCount>applyCount)return notify('当選口数は申込口数以下にしてください');
   if(amountMode==='total'&&['当選未払い','支払済み'].includes(status)&&winCount!==null&&winCount>0&&winCount<applyCount&&actualAmount===null)return notify('部分当選の確定支払額を入力してください');
@@ -2288,7 +2305,7 @@ function submitEntry(){
 
   db.entries=db.entries.filter(x=>x.id!==entry.id);
   db.entries.push(entry);
-  extras.forEach(x=>db.entries.push({...entry,...x,id:uid(),amountMode:'total',actualAmount:null,unitPrice:0,fee:0,winCount:null,linkedExpenseId:null,linkedEventId:null}));
+  extras.forEach(x=>db.entries.push({...entry,...x,id:uid(),actualAmount:null,winCount:null,linkedExpenseId:null,linkedEventId:null}));
   try{localStorage.setItem('oshilog-entry-mode',amountMode)}catch(e){}
   if(extras.length)toastMsg=`${extras.length+1}公演を登録しました`;
   save();
