@@ -581,7 +581,7 @@
 // 定数・初期データ定義
 // =========================
 const $=id=>document.getElementById(id);
-const APP_VERSION='0.9.8';
+const APP_VERSION='0.9.9';
 const IDB_NAME='oshilog-db';
 const IDB_VERSION=1;
 const IDB_STORE='state';
@@ -2009,6 +2009,25 @@ function budgetSave(){
   }
 }
 
+function expenseBillOptions(date, selected=''){
+  const base=/^\d{4}-\d{2}-\d{2}$/.test(date||'')?date.slice(0,7):localDate().slice(0,7);
+  const months=Array.from({length:12},(_,i)=>shiftMonth(base,i));
+  // Preserve previously saved values when editing, even outside the new range.
+  if(/^\d{4}-\d{2}$/.test(selected)&&!months.includes(selected))months.push(selected);
+  return '<option value="">未設定</option>'+months.map((ym,i)=>{
+    const [y,m]=ym.split('-');
+    const suffix=i===0?'（購入月）':i===1?'（翌月）':i===2?'（翌々月）':i>=12?'（登録済み）':'';
+    return `<option value="${esc(ym)}" ${ym===selected?'selected':''}>${y}年${Number(m)}月${suffix}</option>`;
+  }).join('');
+}
+function refreshExpenseBill(){
+  const bill=$('bill');
+  const selected=bill.value;
+  const base=($('date').value||localDate()).slice(0,7);
+  const valid=Array.from({length:12},(_,i)=>shiftMonth(base,i));
+  bill.innerHTML=expenseBillOptions($('date').value,valid.includes(selected)?selected:'');
+}
+
 function openExpenseForm(id){
   editExpenseId=id||null;
   const r=db.expenses.find(x=>x.id===id)||{date:localDate(),name:'',amount:'',cat:'グッズ',oshi:'指定なし',pay:pays[0],bill:'',memo:''};
@@ -2018,7 +2037,7 @@ function openExpenseForm(id){
       <label>金額（円）</label>
       <input id="amount" type="number" min="0" step="1" required value="${esc(r.amount)}">
       <label>購入日</label>
-      <input id="date" type="date" required value="${esc(r.date)}">
+      <input id="date" type="date" required value="${esc(r.date)}" onchange="refreshExpenseBill()">
       <label>購入内容</label>
       <input id="name" required value="${esc(r.name)}">
       <label>カテゴリー</label>
@@ -2028,8 +2047,8 @@ function openExpenseForm(id){
       <label>支払い方法</label>
       <select id="pay" onchange="$('billbox').hidden=this.value!==pays[0]">${opt(pays,r.pay)}</select>
       <div id="billbox" ${r.pay!==pays[0]?'hidden':''}>
-        <label>引き落とし予定月（未定なら空欄）</label>
-        <input id="bill" type="month" value="${esc(r.bill)}">
+        <label>引き落とし予定月（任意）</label>
+        <select id="bill">${expenseBillOptions(r.date,r.bill)}</select>
       </div>
       <label>メモ</label>
       <textarea id="memo">${esc(r.memo)}</textarea>
