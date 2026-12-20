@@ -1,6 +1,6 @@
 {
-  "name": "推しログ！",
-  "short_name": "推しログ！",
+  "name": "OSHi LOG",
+  "short_name": "OSHi LOG",
   "description": "推し活の支出・予算・抽選・予定・思い出記録をまとめて管理できるアプリ",
   "start_url": "./index.html",
   "scope": "./",

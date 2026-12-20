@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="推しログ！">
+<meta name="apple-mobile-web-app-title" content="OSHi LOG">
 <meta name="theme-color" content="#E8C443">
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
-<title>推しログ！</title>
+<title>OSHi LOG</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   html, body {
@@ -567,7 +567,7 @@
   <div class="modal-card">
     <p id="modal-message"></p>
     <div class="modal-actions">
-      <button type="button" class="ghost" onclick="closeModal(false)">キャンセル</button>
+      <button type="button" id="modal-cancel-btn" class="ghost" onclick="closeModal(false)">キャンセル</button>
       <button type="button" id="modal-confirm-btn" style="background:#b33;color:#fff;border-color:#922;font-weight:700" onclick="closeModal(true)">削除する</button>
     </div>
   </div>
@@ -582,7 +582,7 @@
 // 定数・初期データ定義
 // =========================
 const $=id=>document.getElementById(id);
-const APP_VERSION='0.9.11';
+const APP_VERSION='0.9.12';
 const IDB_NAME='oshilog-db';
 const IDB_VERSION=1;
 const IDB_STORE='state';
@@ -727,7 +727,9 @@ function notify(msg){
   clearTimeout(toastTimer);
   toastTimer=setTimeout(()=>{el.style.display='none';},2800);
 }
-function openModal(msg,confirmText,onConfirm){
+function openModal(msg,confirmText,onConfirm,cancelText="キャンセル",neutral=false){
+  $("modal-cancel-btn").textContent=cancelText;
+  $("modal-confirm-btn").style.cssText=neutral?"background:var(--accent);color:var(--onaccent);font-weight:700":"background:#b33;color:#fff;border-color:#922;font-weight:700";
   modalCallback=onConfirm;
   $('modal-message').textContent=msg;
   $('modal-confirm-btn').textContent=confirmText||'OK';
@@ -757,6 +759,7 @@ const fresh=()=>({
   fanClubs:[],
   budgets:{},
   entrySort:entrySortOptions[0],
+  autoEventMode:"ask",
   badgeEnabled:false,
   color:colors[0],
   updatedAt:new Date().toISOString()
@@ -858,6 +861,7 @@ function normalizeDb(raw){
     fanClubs:Array.isArray(raw.fanClubs)?raw.fanClubs.map(normalizeFanClub):[],
     budgets:(raw.budgets&&typeof raw.budgets==='object')?raw.budgets:{},
     entrySort:entrySortOptions.includes(raw.entrySort)?raw.entrySort:entrySortOptions[0],
+    autoEventMode:["ask","on","off"].includes(raw.autoEventMode)?raw.autoEventMode:"ask",
     badgeEnabled:raw.badgeEnabled===true,
     color:colors.includes(raw.color)?raw.color:colors[0],
     updatedAt:typeof raw.updatedAt==='string'?raw.updatedAt:new Date().toISOString()
@@ -1661,7 +1665,7 @@ function render(){
   ).join('');
 
   let h=noticeHtml();
-  if(page>=2)h+=`<div class="row" style="justify-content:flex-end;margin-bottom:8px"><button type="button" class="sm ghost" onclick="hiddenMoney=!hiddenMoney;render()">金額表示切替</button></div>`;
+
 
   if(page===0){
     const st=entrySummaryStats();
@@ -1764,6 +1768,7 @@ function render(){
 
     h+=`<button type="button" class="primary" onclick="openEntryForm()">＋ エントリー登録</button><div style="height:12px"></div>
       <div class="card">
+        <div class="row" style="justify-content:flex-end;margin-bottom:8px"><button type="button" class="sm ghost" onclick="hiddenMoney=!hiddenMoney;render()">金額表示切替</button></div>
         <div class="grid3" style="margin:0">
           <button type="button" class="metric" onclick="selectEntryFilter('抽選待ち')"><small>抽選待ち</small><b>${st.waitCount}件<span class="metric-chevron" aria-hidden="true">›</span></b></button>
           <button type="button" class="metric" onclick="selectEntryFilter('当選未払い')"><small>当選未払い</small><b class="${st.unpaidCount>0?'danger':''}">${st.unpaidCount}件<span class="metric-chevron" aria-hidden="true">›</span></b></button>
@@ -1824,7 +1829,7 @@ function render(){
   }else if(page===3){
     h+=renderEventsPage();
   }else{
-    h+=`<div class="card"><b>推しログ！</b><p class="muted" style="margin:4px 0 0">推しとの生活を、ひとつに。</p></div><div class="card">
+    h+=`<div class="card"><b>OSHi LOG</b><p class="muted" style="margin:4px 0 0">推しとの生活を、ひとつに。</p></div><div class="card">
         <b>テーマカラー</b>
         <p style="margin:8px 0 0">${colors.map((c,i)=>`<button type="button" title="${colorNames[i]}" aria-label="${colorNames[i]}" class="swatch ${db.color===c?'selected':''}" style="background:${c}" onclick="db.color='${c}';save();render()"></button>`).join('')}</p>
       </div>
@@ -1863,7 +1868,7 @@ function render(){
           <p style="margin-bottom:0"><button type="button" onclick="addOshi()">推しを追加</button></p>
         </div>
       </div>`+
-      badgeCardHtml()+fanClubCardHtml()+
+      `<div class="card"><b>予定への自動登録</b><p class="muted">当選未払い・支払済みのイベントを予定に登録します。</p><select aria-label="予定への自動登録" onchange="db.autoEventMode=this.value;save();render()"><option value="ask" ${db.autoEventMode==='ask'?'selected':''}>毎回確認</option><option value="on" ${db.autoEventMode==='on'?'selected':''}>ON（自動登録）</option><option value="off" ${db.autoEventMode==='off'?'selected':''}>OFF（手動登録）</option></select></div>`+badgeCardHtml()+fanClubCardHtml()+
       `<div class="card"><b>アプリの更新</b><p class="muted">現在のバージョン：${APP_VERSION}</p><button type="button" onclick="checkAppUpdate(true)">最新版に更新</button></div>`+
       `<div class="card">
         <b>データ管理</b>
@@ -2372,7 +2377,10 @@ function submitEntry(){
     }
   }
 
-  if(entry.status==='支払済み'&&entry.eventDate){upsertEntryEvent(entry);toastMsg='支出・予定に自動連携しました';}
+  const eligible=['当選未払い','支払済み'].includes(entry.status)&&!!entry.eventDate;
+  const linkedEvent=db.events.some(ev=>ev.sourceEntryId===entry.id||ev.id===entry.linkedEventId);
+  const askEvent=eligible&&!linkedEvent&&db.autoEventMode==='ask'&&(!existing||existing.status!==entry.status);
+  if(eligible&&(linkedEvent||db.autoEventMode==='on')){upsertEntryEvent(entry);toastMsg=entry.status==='支払済み'?'支出・予定に連携しました':'予定に連携しました';}
   db.entries=db.entries.filter(x=>x.id!==entry.id);
   db.entries.push(entry);
   extras.forEach(x=>db.entries.push({...entry,...x,id:uid(),actualAmount:null,winCount:null,linkedExpenseId:null,linkedEventId:null}));
@@ -2381,6 +2389,14 @@ function submitEntry(){
   save();
   notify(toastMsg);
   go(2);
+  if(askEvent){
+    openModal('予定への自動登録\n\n当選したイベントを予定に自動登録しますか？\n「はい」を選択すると、次回から確認せずに自動登録します。','はい',()=>{
+      db.autoEventMode='on';
+      const saved=db.entries.find(x=>x.id===entry.id);
+      if(saved&&['当選未払い','支払済み'].includes(saved.status)&&saved.eventDate)upsertEntryEvent(saved);
+      save();render();notify('予定に自動登録しました');
+    },'いいえ',true);
+  }
 }
 
 function syncEntryToEvent(entryId){
@@ -2405,7 +2421,7 @@ function upsertEntryEvent(entry){
     existing.eventDate=entry.eventDate||existing.eventDate;
     existing.ticketStatus=ticketMap[entry.status]||existing.ticketStatus;
     existing.sourceEntryId=entry.id;
-    if(entry.status==='支払済み'&&existing.attendStatus==='未定')existing.attendStatus='参加予定';
+    if(['当選未払い','支払済み'].includes(entry.status)&&existing.attendStatus==='未定')existing.attendStatus='参加予定';
     entry.linkedEventId=existing.id;
     return true;
   }else{
@@ -2420,7 +2436,7 @@ function upsertEntryEvent(entry){
       startTime:'',
       seat:'',
       ticketStatus:ticketMap[entry.status]||'申込中',
-      attendStatus:entry.status==='支払済み'?'参加予定':'未定',
+      attendStatus:['当選未払い','支払済み'].includes(entry.status)?'参加予定':'未定',
       urls:entry.urls?entry.urls.map(u=>({...u})):[],
       memo:entry.memo||'',
       memoryMemo:'',
