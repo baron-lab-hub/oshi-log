@@ -85,6 +85,7 @@
   .metric small { display: block; font-size: 11px; color: #666; margin-bottom: 4px; }
   button.metric { width: 100%; border-color: #ccc; }
   button.metric:active { opacity: .7; }
+  .metric-chevron { display: inline-block; margin-left: 5px; font-size: 16px; font-weight: 500; color: #666; line-height: 1; }
   button.metric:focus-visible { outline: 2px solid #777; outline-offset: 2px; }
   .metric b { font-size: 15px; display: block; overflow-wrap: anywhere; }
 
@@ -1690,8 +1691,8 @@ function render(){
           <button type="button" class="sm ghost" onclick="entryFilter='すべて';go(2)">抽選を見る →</button>
         </div>
         <div class="grid3">
-          <button type="button" class="metric" onclick="selectEntryFilter('抽選待ち')"><small>抽選待ち</small><b>${st.waitCount}件</b></button>
-          <button type="button" class="metric" onclick="selectEntryFilter('当選未払い')"><small>当選未払い</small><b class="${st.unpaidCount>0?'danger':''}">${st.unpaidCount}件</b></button>
+          <button type="button" class="metric" onclick="selectEntryFilter('抽選待ち')"><small>抽選待ち</small><b>${st.waitCount}件<span class="metric-chevron" aria-hidden="true">›</span></b></button>
+          <button type="button" class="metric" onclick="selectEntryFilter('当選未払い')"><small>当選未払い</small><b class="${st.unpaidCount>0?'danger':''}">${st.unpaidCount}件<span class="metric-chevron" aria-hidden="true">›</span></b></button>
           <div class="metric"><small>支出見込額</small><b>${yen(st.expectedTotal)}</b></div>
         </div>
         <small style="display:block;margin-top:8px;font-weight:700">直近の期限</small>
@@ -1742,8 +1743,8 @@ function render(){
     h+=`<button type="button" class="primary" onclick="openEntryForm()">＋ エントリー登録</button><div style="height:12px"></div>
       <div class="card">
         <div class="grid3" style="margin:0">
-          <button type="button" class="metric" onclick="selectEntryFilter('抽選待ち')"><small>抽選待ち</small><b>${st.waitCount}件</b></button>
-          <button type="button" class="metric" onclick="selectEntryFilter('当選未払い')"><small>当選未払い</small><b class="${st.unpaidCount>0?'danger':''}">${st.unpaidCount}件</b></button>
+          <button type="button" class="metric" onclick="selectEntryFilter('抽選待ち')"><small>抽選待ち</small><b>${st.waitCount}件<span class="metric-chevron" aria-hidden="true">›</span></b></button>
+          <button type="button" class="metric" onclick="selectEntryFilter('当選未払い')"><small>当選未払い</small><b class="${st.unpaidCount>0?'danger':''}">${st.unpaidCount}件<span class="metric-chevron" aria-hidden="true">›</span></b></button>
           <div class="metric"><small>支出見込額</small><b>${yen(st.expectedTotal)}</b></div>
         </div>
       </div>
