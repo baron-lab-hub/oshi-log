@@ -581,7 +581,7 @@
 // 定数・初期データ定義
 // =========================
 const $=id=>document.getElementById(id);
-const APP_VERSION='0.9.9';
+const APP_VERSION='0.9.10';
 const IDB_NAME='oshilog-db';
 const IDB_VERSION=1;
 const IDB_STORE='state';
@@ -1154,11 +1154,11 @@ function selectEntryFilter(status){
   if(activeChip){const chips=activeChip.parentElement; if(activeChip.offsetLeft<chips.scrollLeft || activeChip.offsetLeft+activeChip.offsetWidth>chips.scrollLeft+chips.clientWidth) activeChip.scrollIntoView({block:'nearest',inline:'nearest'});}
 }
 
-function records(){
+function records(applyFilter=true){
   const prefix=period==='year'?month.slice(0,4):month;
   return db.expenses.filter(r=>{
     const targetDate=basis==='purchase'?r.date:(r.pay==='クレジットカード'?(r.bill||r.date):r.date);
-    return String(targetDate||'').startsWith(prefix)&&(!filter||r.oshi===filter);
+    return String(targetDate||'').startsWith(prefix)&&(!applyFilter||!filter||r.oshi===filter);
   });
 }
 function bkey(){
@@ -1350,7 +1350,7 @@ function controls(){
 }
 
 function summary(){
-  const recs=records();
+  const recs=records(false);
   const total=recs.reduce((a,r)=>a+Number(r.amount||0),0);
   const b=db.budgets[bkey()];
   const rawPct=b>0?(total/b*100):(total>0?100:0);
@@ -1396,7 +1396,7 @@ function budgetCardHtml(){
 }
 
 function analysisCardHtml(){
-  const recs=records();
+  const recs=records(false);
   const total=recs.reduce((a,r)=>a+Number(r.amount||0),0);
 
   let items=[];
@@ -1730,6 +1730,7 @@ function render(){
           <option value="">すべて</option>
           ${db.oshis.map(o=>`<option value="${esc(o.name)}" ${filter===o.name?'selected':''}>${esc(o.name)}</option>`).join('')}
         </select>
+        ${filter?`<div class="row" style="margin-top:12px;padding:10px;background:var(--bg,#f7f6f2);border-radius:10px"><span>${esc(filter)}の支出合計</span><b>${yen(records().reduce((a,r)=>a+Number(r.amount||0),0))}</b></div>`:''}
         ${records().slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).map(r=>
           `<div class="item">
             <small>${esc(r.date)} · ${esc(r.cat)} · <i class="oshi-dot" style="background:${esc(getOshiColor(r.oshi))}"></i>${esc(r.oshi)}</small>
@@ -2041,7 +2042,10 @@ function openExpenseForm(id){
       <label>購入内容</label>
       <input id="name" required value="${esc(r.name)}">
       <label>カテゴリー</label>
-      <select id="cat">${opt(cats,r.cat)}</select>
+      <select id="cat" onchange="$('expense-entry-hint').hidden=!['チケット','特典会'].includes(this.value)">${opt(cats,r.cat)}</select>
+      <div id="expense-entry-hint" ${['チケット','特典会'].includes(r.cat)?'':'hidden'} style="margin-top:8px;padding:12px;border:1px solid #ddd8ce;border-radius:10px;background:#f7f6f2;font-size:13px;line-height:1.6">
+        <b>抽選管理に登録していますか？</b><br>抽選管理に登録済みの場合は、そちらで「支払済み」にすると支出に自動反映されます。
+      </div>
       <label>対象の推し</label>
       <select id="oshi">${opt(['指定なし',...db.oshis.map(o=>o.name)],r.oshi)}</select>
       <label>支払い方法</label>
