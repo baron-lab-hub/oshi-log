@@ -583,8 +583,8 @@ const IDB_RECORD_KEY='main';
 const key='oshilog-v01'; // Ver.0.4以前のlocalStorage互換・移行用キー
 const testKey='oshilog-v05-diag-test';
 
-const colors=['#E8C443','#E49AB9','#79A6D8','#AA92CC','#76AE91','#D87878','#E8A26C','#777777','#FFFFFF'];
-const colorNames=['黄','桃','青','紫','緑','赤','橙','灰','白'];
+const colors=['#E8C443','#E49AB9','#79A6D8','#AA92CC','#76AE91','#D87878','#E8A26C','#777777','#FFFFFF','#303030','#A1D6EA','#B6D77A','#F5C4D5','#E83E8C','#344C80','#A5DBCE','#C0C0C0','#C5A044'];
+const colorNames=['イエロー','ピンク','ブルー','パープル','グリーン','レッド','オレンジ','グレー','ホワイト','ブラック','ライトブルー','ライトグリーン','ライトピンク','ホットピンク','ネイビー','ミントグリーン','シルバー','ゴールド'];
 const cats=['チケット','特典会','グッズ','CD・DVD・書籍・写真集','交通費','宿泊費','FC会費','飲食費','その他'];
 const pays=['クレジットカード','現金','電子マネー','銀行振込','その他'];
 const entryStatuses=['申込予定','抽選待ち','当選未払い','落選','支払済み','キャンセル'];
@@ -1169,7 +1169,7 @@ function getUpcomingDeadlines(){
     if(e.applyEnd&&e.status==='申込予定'){
       list.push({type:'申込締切',dt:e.applyEnd,eventName:e.eventName,id:e.id,badge:'st-plan'});
     }
-    if(e.resultDate&&(e.status==='申込予定'||e.status==='抽選待ち')){
+    if(e.resultDate&&e.status==='抽選待ち'){
       list.push({type:'当落発表',dt:e.resultDate,eventName:e.eventName,id:e.id,badge:'st-wait'});
     }
     if(e.payDue&&e.status==='当選未払い'){
@@ -1177,6 +1177,27 @@ function getUpcomingDeadlines(){
     }
   });
   return list.sort((a,b)=>a.dt.localeCompare(b.dt)).slice(0,5);
+}
+function getEntryAlerts(now=new Date()){
+  const alerts=[];
+  function add(e,kind,dt,start=false){
+    if(!dt)return;
+    const target=new Date(dt);
+    if(!Number.isFinite(target.getTime()))return;
+    const days=daysUntilDate(dt);
+    const passed=target.getTime()<=now.getTime();
+    if(start ? days!==0||!passed : kind==='当落発表' ? days>0 : days>3)return;
+    const label=start?'申込受付開始':kind==='当落発表'?(passed?'当落を確認してください':'本日 当落発表'):(passed?kind+'超過':days===0?'本日 '+kind:kind+'まであと'+days+'日');
+    alerts.push({id:e.id,eventName:e.eventName,dt,label,urgent:!start&&kind!=='当落発表'&&(passed||days===0)});
+  }
+  db.entries.forEach(e=>{
+    if(e.status==='申込予定'){
+      if(!e.applyEnd||new Date(e.applyEnd)>now)add(e,'申込開始',e.applyStart,true);
+      add(e,'申込締切',e.applyEnd);
+    }else if(e.status==='抽選待ち')add(e,'当落発表',e.resultDate);
+    else if(e.status==='当選未払い')add(e,'支払期限',e.payDue);
+  });
+  return alerts.sort((a,b)=>Number(b.urgent)-Number(a.urgent)||a.dt.localeCompare(b.dt));
 }
 function getUpcomingEvents(){
   const today=localDate();
@@ -1561,7 +1582,7 @@ function fanClubCardHtml(){
 function render(){
   if(!isDataLoaded)return;
   document.body.style.setProperty('--accent',db.color);
-  document.body.style.setProperty('--onaccent',db.color==='#777777'?'#ffffff':'#222222');
+  document.body.style.setProperty('--onaccent',['#777777','#303030','#344C80'].includes(db.color)?'#ffffff':'#222222');
   $('nav').innerHTML=['⌂|ホーム','¥|支出','🎫|抽選','▦|予定','⚙|設定'].map((n,i)=>
     `<button type="button" class="${page===i?'active':''}" onclick="go(${i})"><span>${n.split('|')[0]}</span>${n.split('|')[1]}</button>`
   ).join('');
@@ -1571,11 +1592,20 @@ function render(){
   if(page===0){
     const st=entrySummaryStats();
     const deadlines=getUpcomingDeadlines();
+    const entryAlerts=getEntryAlerts();
     const upcomingEvents=getUpcomingEvents();
     const fcAlerts=getFcAlerts();
 
     h+=controls()+summary()+
       `<button type="button" class="primary" onclick="go(1);openExpenseForm()">＋ 支出登録</button>`+
+      (entryAlerts.length?`<div class="card" style="margin-top:12px" id="entry-alerts">
+        <b>🔔 抽選・申込のお知らせ</b>
+        ${entryAlerts.map(a=>`<div class="alert-banner ${a.urgent?'urgent':''}">
+          <div class="row"><b class="${a.urgent?'danger':'warn-text'}">${esc(a.label)}</b><small>${esc(fmtDateTime(a.dt))}</small></div>
+          <div style="margin-top:4px"><b>${esc(a.eventName)}</b></div>
+          <button type="button" class="sm ghost" style="margin-top:6px" onclick="go(2);openEntryForm('${esc(a.id)}')">詳細を確認 →</button>
+        </div>`).join('')}
+      </div>`:'')+
       (fcAlerts.length?`<div class="card" style="margin-top:12px">
         <div class="row">
           <b>🔔 ファンクラブ更新期限のお知らせ</b>
@@ -1727,7 +1757,7 @@ function render(){
   }else{
     h+=`<div class="card">
         <b>テーマカラー</b>
-        <p style="margin:8px 0 0">${colors.map(c=>`<button type="button" aria-label="${c}" class="swatch ${db.color===c?'selected':''}" style="background:${c}" onclick="db.color='${c}';save();render()"></button>`).join('')}</p>
+        <p style="margin:8px 0 0">${colors.map((c,i)=>`<button type="button" title="${colorNames[i]}" aria-label="${colorNames[i]}" class="swatch ${db.color===c?'selected':''}" style="background:${c}" onclick="db.color='${c}';save();render()"></button>`).join('')}</p>
       </div>
       <div class="card">
         <b>推し管理</b>
@@ -2642,6 +2672,7 @@ if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostn
 
 // 起動時の安全な非同期ロード
 loadFromStorage(false);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&isDataLoaded&&page===0)render();});
 </script>
 </body>
 </html>
