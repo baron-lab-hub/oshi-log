@@ -575,7 +575,7 @@
 // 定数・初期データ定義
 // =========================
 const $=id=>document.getElementById(id);
-const APP_VERSION='0.5';
+const APP_VERSION='0.8';
 const IDB_NAME='oshilog-db';
 const IDB_VERSION=1;
 const IDB_STORE='state';
@@ -748,6 +748,7 @@ const fresh=()=>({
   events:[],
   fanClubs:[],
   budgets:{},
+  badgeEnabled:false,
   color:colors[0],
   updatedAt:new Date().toISOString()
 });
@@ -837,6 +838,7 @@ function normalizeDb(raw){
     events:Array.isArray(raw.events)?raw.events.map(normalizeEvent):[],
     fanClubs:Array.isArray(raw.fanClubs)?raw.fanClubs.map(normalizeFanClub):[],
     budgets:(raw.budgets&&typeof raw.budgets==='object')?raw.budgets:{},
+    badgeEnabled:raw.badgeEnabled===true,
     color:colors.includes(raw.color)?raw.color:colors[0],
     updatedAt:typeof raw.updatedAt==='string'?raw.updatedAt:new Date().toISOString()
   };
@@ -1579,6 +1581,38 @@ function fanClubCardHtml(){
 // =========================
 // メイン描画
 // =========================
+// Icon badge only: no push subscription or visible notifications.
+let badgeQueue=Promise.resolve();
+function badgeSupported(){return typeof navigator.setAppBadge==='function'&&typeof navigator.clearAppBadge==='function'&&typeof Notification!=='undefined';}
+function badgeCount(){return new Set(getEntryAlerts().map(a=>a.id)).size+getFcAlerts().length;}
+function updateIconBadge(){
+  if(!isDataLoaded||!badgeSupported())return Promise.resolve();
+  badgeQueue=badgeQueue.catch(()=>{}).then(async()=>{
+    if(Notification.permission!=='granted')return;
+    const count=db.badgeEnabled?badgeCount():0;
+    if(count)await navigator.setAppBadge(count);else await navigator.clearAppBadge();
+  });
+  return badgeQueue.catch(()=>{});
+}
+async function toggleIconBadge(){
+  if(db.badgeEnabled){db.badgeEnabled=false;save();await updateIconBadge();render();return;}
+  if(!badgeSupported()){notify('ホーム画面からアプリを開いてください');return;}
+  try{
+    const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission();
+    if(permission!=='granted'){notify('iPhoneの設定で通知とバッジを許可してください');render();return;}
+    db.badgeEnabled=true;save();await updateIconBadge();render();
+  }catch(e){notify('バッジの設定に失敗しました');}
+}
+function badgeCardHtml(){
+  const supported=badgeSupported();
+  const status=!supported?'この環境では利用できません':Notification.permission==='granted'?'許可済み':Notification.permission==='denied'?'許可されていません':'未許可';
+  return `<div class="card"><b>アイコンのバッジ通知</b>
+    <p class="muted">お知らせのある抽選・ファンクラブの件数をアイコンに表示します。通知音やロック画面へのメッセージは送信しません。</p>
+    <p>現在のお知らせ：<b>${badgeCount()}件</b> ／ ${status}</p>
+    <button type="button" onclick="toggleIconBadge()">${db.badgeEnabled?'バッジをOFFにする':'バッジをONにする'}</button>
+    <p class="muted">アプリを開いたとき・操作時に更新します。閉じている間は自動更新されません。iPhoneでは通知の許可と、設定のバッジONが必要です。</p></div>`;
+}
+
 function render(){
   if(!isDataLoaded)return;
   document.body.style.setProperty('--accent',db.color);
@@ -1794,7 +1828,7 @@ function render(){
           <p style="margin-bottom:0"><button type="button" onclick="addOshi()">推しを追加</button></p>
         </div>
       </div>`+
-      fanClubCardHtml()+
+      badgeCardHtml()+fanClubCardHtml()+
       `<div class="card">
         <b>データ管理</b>
         <p><button type="button" onclick="backup()">バックアップ作成</button></p>
@@ -1803,6 +1837,7 @@ function render(){
       </div>`+diagCardHtml();
   }
   $('main').innerHTML=h;
+  updateIconBadge();
 }
 
 function renderEventsPage(){
@@ -2672,7 +2707,8 @@ if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostn
 
 // 起動時の安全な非同期ロード
 loadFromStorage(false);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&isDataLoaded&&page===0)render();});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&isDataLoaded){if(page===0)render();else updateIconBadge();}});
+setInterval(()=>{if(!document.hidden&&isDataLoaded)updateIconBadge();},60000);
 </script>
 </body>
 </html>

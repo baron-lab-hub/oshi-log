@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oshilog-shell-v0.7.2';
+const CACHE_NAME = 'oshilog-shell-v0.8';
 const ASSETS = [
   './',
   './index.html',
