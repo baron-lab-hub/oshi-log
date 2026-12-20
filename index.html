@@ -40,7 +40,7 @@
   h1 { font-size: 24px; margin: 0; letter-spacing: -0.02em; }
   h2 { font-size: 19px; margin: 0 0 12px; }
   small { color: #666; }
-  main { padding-bottom: 112px; }
+  main { padding-top: max(12px, env(safe-area-inset-top)); padding-bottom: 112px; }
 
   .card {
     width: 100%;
@@ -546,16 +546,17 @@
   }
 [hidden]{display:none!important}.entry-required{background:#fff0f0!important;border-color:#e9a4a4!important;color:#292020!important}.entry-mark{font-size:11px;margin-left:8px;color:#777}.entry-mark.req{color:#c52b3b;font-weight:bold}.entry-unknown{display:flex;align-items:center;gap:6px;font-size:12px}.entry-unknown input{width:auto!important;margin:0!important}details summary{cursor:pointer;padding:12px 0}
 .entry-switch{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:8px;align-items:stretch}.entry-switch>button{width:100%;min-width:0;margin:0;white-space:normal;padding:10px 4px;font-size:14px}
+
+  .chips { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; overflow:visible; padding:0; }
+  .chips .chip { width:100%!important; min-width:0; padding:8px 2px; font-size:12px; white-space:nowrap; }
+  @media(max-width:360px){.chips{grid-template-columns:repeat(3,minmax(0,1fr));}}
+  .entry-sort { display:flex; align-items:center; gap:10px; margin-top:12px; }
+  .entry-sort label { margin:0; white-space:nowrap; }
+  .entry-sort select { flex:1; min-width:0; margin:0; }
 </style>
 </head>
 <body>
-<header>
-  <div>
-    <h1>♡ 推しログ！</h1>
-    <small>推しとの生活を、ひとつに。</small>
-  </div>
-  <button type="button" id="eye" onclick="hiddenMoney=!hiddenMoney;render()">金額表示切替</button>
-</header>
+
 
 <main id="main"><div class="card loading-card">データを読み込んでいます…</div></main>
 <nav id="nav"></nav>
@@ -581,7 +582,7 @@
 // 定数・初期データ定義
 // =========================
 const $=id=>document.getElementById(id);
-const APP_VERSION='0.9.10';
+const APP_VERSION='0.9.11';
 const IDB_NAME='oshilog-db';
 const IDB_VERSION=1;
 const IDB_STORE='state';
@@ -593,6 +594,7 @@ const colors=['#E8C443','#E49AB9','#79A6D8','#AA92CC','#76AE91','#D87878','#E8A2
 const colorNames=['イエロー','ピンク','ブルー','パープル','グリーン','レッド','オレンジ','グレー','ホワイト','ブラック','ライトブルー','ライトグリーン','ライトピンク','ホットピンク','ネイビー','ミントグリーン','シルバー','ゴールド'];
 const cats=['チケット','特典会','グッズ','CD・DVD・書籍・写真集','交通費','宿泊費','FC会費','飲食費','その他'];
 const pays=['クレジットカード','現金','電子マネー','銀行振込','その他'];
+const entrySortOptions=['登録順（新しい順）','開催日順','当落発表順','申込締切順','支払期限順'];
 const entryStatuses=['申込予定','抽選待ち','当選未払い','落選','支払済み','キャンセル'];
 const ticketStatuses=['未取得','申込中','当選未払い','取得済み','その他'];
 const attendStatuses=['参加予定','参加済み','見送り','未定'];
@@ -754,6 +756,7 @@ const fresh=()=>({
   events:[],
   fanClubs:[],
   budgets:{},
+  entrySort:entrySortOptions[0],
   badgeEnabled:false,
   color:colors[0],
   updatedAt:new Date().toISOString()
@@ -775,6 +778,7 @@ function normalizeEntry(r){
   }
   return {
     id:typeof r.id==='string'&&r.id?r.id:uid(),
+    createdAt:Number(r.createdAt)||Number(String(r.id||'').slice(0,13))||0,
     eventName:String(r.eventName||''),
     oshi:String(r.oshi||'指定なし'),
     eventDate:String(r.eventDate||''),
@@ -853,6 +857,7 @@ function normalizeDb(raw){
     events:Array.isArray(raw.events)?raw.events.map(normalizeEvent):[],
     fanClubs:Array.isArray(raw.fanClubs)?raw.fanClubs.map(normalizeFanClub):[],
     budgets:(raw.budgets&&typeof raw.budgets==='object')?raw.budgets:{},
+    entrySort:entrySortOptions.includes(raw.entrySort)?raw.entrySort:entrySortOptions[0],
     badgeEnabled:raw.badgeEnabled===true,
     color:colors.includes(raw.color)?raw.color:colors[0],
     updatedAt:typeof raw.updatedAt==='string'?raw.updatedAt:new Date().toISOString()
@@ -1150,10 +1155,18 @@ function go(p){
 function selectEntryFilter(status){
   entryFilter=status;
   if(page!==2) go(2); else render();
-  const activeChip=document.querySelector('.chips .chip.active');
-  if(activeChip){const chips=activeChip.parentElement; if(activeChip.offsetLeft<chips.scrollLeft || activeChip.offsetLeft+activeChip.offsetWidth>chips.scrollLeft+chips.clientWidth) activeChip.scrollIntoView({block:'nearest',inline:'nearest'});}
+
 }
 
+function sortEntries(entries,mode){
+  const field={'開催日順':'eventDate','当落発表順':'resultDate','申込締切順':'applyEnd','支払期限順':'payDue'}[mode];
+  return entries.slice().sort((a,b)=>{
+    const newest=(b.createdAt||Number(String(b.id).slice(0,13))||0)-(a.createdAt||Number(String(a.id).slice(0,13))||0);
+    if(!field)return newest;
+    const av=a[field]||'',bv=b[field]||'';
+    return av&&bv?av.localeCompare(bv)||newest:av?-1:bv?1:newest;
+  });
+}
 function records(applyFilter=true){
   const prefix=period==='year'?month.slice(0,4):month;
   return db.expenses.filter(r=>{
@@ -1360,7 +1373,7 @@ function summary(){
   const pctColor=rawPct>=100?'danger':rawPct>=80?'warn-text':'';
 
   return `<div class="card">
-    <small>${period==='year'?'年間':'月間'}支出合計（${esc(period==='year'?month.slice(0,4)+'年':month)}）</small>
+    <div class="row"><small>${period==='year'?'年間':'月間'}支出合計（${esc(period==='year'?month.slice(0,4)+'年':month)}）</small><button type="button" class="sm ghost" onclick="hiddenMoney=!hiddenMoney;render()">金額表示切替</button></div>
     <div class="big">${yen(total)}</div>
     ${b==null?'<p class="muted" style="margin:6px 0 0">予算未設定</p>':`
       <div class="row" style="margin-top:8px;margin-bottom:2px">
@@ -1648,6 +1661,7 @@ function render(){
   ).join('');
 
   let h=noticeHtml();
+  if(page>=2)h+=`<div class="row" style="justify-content:flex-end;margin-bottom:8px"><button type="button" class="sm ghost" onclick="hiddenMoney=!hiddenMoney;render()">金額表示切替</button></div>`;
 
   if(page===0){
     const st=entrySummaryStats();
@@ -1746,14 +1760,7 @@ function render(){
       </div>`;
   }else if(page===2){
     const st=entrySummaryStats();
-    const filtered=db.entries
-      .filter(e=>entryFilter==='すべて'||e.status===entryFilter)
-      .slice()
-      .sort((a,b)=>{
-        const da=a.payDue||a.resultDate||a.applyEnd||a.eventDate||'9999';
-        const db2=b.payDue||b.resultDate||b.applyEnd||b.eventDate||'9999';
-        return da.localeCompare(db2);
-      });
+    const filtered=sortEntries(db.entries.filter(e=>entryFilter==='すべて'||e.status===entryFilter),db.entrySort);
 
     h+=`<button type="button" class="primary" onclick="openEntryForm()">＋ エントリー登録</button><div style="height:12px"></div>
       <div class="card">
@@ -1769,6 +1776,7 @@ function render(){
             `<button type="button" class="chip ${entryFilter===s?'active':''}" onclick="entryFilter='${s}';render()">${esc(s)}</button>`
           ).join('')}
         </div>
+        <div class="entry-sort"><label for="entry-sort">並び替え</label><select id="entry-sort" onchange="db.entrySort=this.value;save();render()">${opt(entrySortOptions,db.entrySort)}</select></div>
       </div>
       ${filtered.length?filtered.map(e=>{
         const maxC=entryMaxCost(e);
@@ -1816,7 +1824,7 @@ function render(){
   }else if(page===3){
     h+=renderEventsPage();
   }else{
-    h+=`<div class="card">
+    h+=`<div class="card"><b>推しログ！</b><p class="muted" style="margin:4px 0 0">推しとの生活を、ひとつに。</p></div><div class="card">
         <b>テーマカラー</b>
         <p style="margin:8px 0 0">${colors.map((c,i)=>`<button type="button" title="${colorNames[i]}" aria-label="${colorNames[i]}" class="swatch ${db.color===c?'selected':''}" style="background:${c}" onclick="db.color='${c}';save();render()"></button>`).join('')}</p>
       </div>
@@ -2316,6 +2324,7 @@ function submitEntry(){
 
   const entry={
     id:editEntryId||uid(),
+    createdAt:existing?(existing.createdAt||Number(String(existing.id).slice(0,13))||0):Date.now(),
     eventName,
     oshi:$('e-oshi').value,
     eventDate:$('e-eventDate').value,
@@ -2363,6 +2372,7 @@ function submitEntry(){
     }
   }
 
+  if(entry.status==='支払済み'&&entry.eventDate){upsertEntryEvent(entry);toastMsg='支出・予定に自動連携しました';}
   db.entries=db.entries.filter(x=>x.id!==entry.id);
   db.entries.push(entry);
   extras.forEach(x=>db.entries.push({...entry,...x,id:uid(),actualAmount:null,winCount:null,linkedExpenseId:null,linkedEventId:null}));
@@ -2376,6 +2386,10 @@ function submitEntry(){
 function syncEntryToEvent(entryId){
   const entry=db.entries.find(x=>x.id===entryId);
   if(!entry)return;
+  const updated=upsertEntryEvent(entry);
+  save();render();notify(updated?'連携済みのイベント情報を更新しました':'イベント予定へ連携しました');
+}
+function upsertEntryEvent(entry){
   const ticketMap={
     '申込予定':'未取得',
     '抽選待ち':'申込中',
@@ -2391,10 +2405,9 @@ function syncEntryToEvent(entryId){
     existing.eventDate=entry.eventDate||existing.eventDate;
     existing.ticketStatus=ticketMap[entry.status]||existing.ticketStatus;
     existing.sourceEntryId=entry.id;
+    if(entry.status==='支払済み'&&existing.attendStatus==='未定')existing.attendStatus='参加予定';
     entry.linkedEventId=existing.id;
-    save();
-    render();
-    notify('連携済みのイベント情報を更新しました');
+    return true;
   }else{
     const newEvId=uid();
     db.events.push({
@@ -2407,7 +2420,7 @@ function syncEntryToEvent(entryId){
       startTime:'',
       seat:'',
       ticketStatus:ticketMap[entry.status]||'申込中',
-      attendStatus:'参加予定',
+      attendStatus:entry.status==='支払済み'?'参加予定':'未定',
       urls:entry.urls?entry.urls.map(u=>({...u})):[],
       memo:entry.memo||'',
       memoryMemo:'',
@@ -2415,9 +2428,7 @@ function syncEntryToEvent(entryId){
       sourceEntryId:entry.id
     });
     entry.linkedEventId=newEvId;
-    save();
-    render();
-    notify('イベント予定へ連携しました');
+    return false;
   }
 }
 
