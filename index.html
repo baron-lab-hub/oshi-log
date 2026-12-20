@@ -579,7 +579,7 @@
 // 定数・初期データ定義
 // =========================
 const $=id=>document.getElementById(id);
-const APP_VERSION='0.8';
+const APP_VERSION='0.9.2';
 const IDB_NAME='oshilog-db';
 const IDB_VERSION=1;
 const IDB_STORE='state';
@@ -1841,6 +1841,7 @@ function render(){
         </div>
       </div>`+
       badgeCardHtml()+fanClubCardHtml()+
+      `<div class="card"><b>アプリの更新</b><p class="muted">現在のバージョン：${APP_VERSION}</p><button type="button" onclick="checkAppUpdate(true)">最新版に更新</button></div>`+
       `<div class="card">
         <b>データ管理</b>
         <p><button type="button" onclick="backup()">バックアップ作成</button></p>
@@ -2710,11 +2711,31 @@ async function restore(el){
   }
 }
 
-// Service Worker登録（アプリシェル更新用・IndexedDBには触れない安全設計）
+// アプリシェルのみ更新。保存データには触れない。
+let appRegistration;
+let checkingUpdate=false;
+async function checkAppUpdate(manual=false){
+  if(checkingUpdate)return;
+  checkingUpdate=true;
+  try{
+    if(!('serviceWorker' in navigator))throw new Error('unsupported');
+    appRegistration=appRegistration||await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
+    await appRegistration.update();
+    if(manual){
+      const worker=appRegistration.installing||appRegistration.waiting;
+      if(worker&&worker.state!=='activated')await new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>reject(new Error('timeout')),15000);
+        const check=()=>{if(worker.state==='activated'||worker.state==='redundant'){clearTimeout(timer);worker.removeEventListener('statechange',check);worker.state==='activated'?resolve():reject(new Error('update failed'));}};
+        worker.addEventListener('statechange',check);check();
+      });
+      const url=new URL(location.href);url.searchParams.set('refresh',Date.now());location.replace(url.href);
+    }
+  }catch(e){if(manual)notify('更新を確認できませんでした。通信状態を確認してください。');}
+  finally{checkingUpdate=false;}
+}
 if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')){
-  window.addEventListener('load',()=>{
-    navigator.serviceWorker.register('./sw.js').catch(()=>{});
-  });
+  window.addEventListener('load',()=>checkAppUpdate());
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkAppUpdate();});
 }
 
 // 起動時の安全な非同期ロード
