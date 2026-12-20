@@ -83,6 +83,9 @@
     min-width: 0;
   }
   .metric small { display: block; font-size: 11px; color: #666; margin-bottom: 4px; }
+  button.metric { width: 100%; border-color: #ccc; }
+  button.metric:active { opacity: .7; }
+  button.metric:focus-visible { outline: 2px solid #777; outline-offset: 2px; }
   .metric b { font-size: 15px; display: block; overflow-wrap: anywhere; }
 
   label {
@@ -1132,6 +1135,13 @@ function go(p){
   try{scrollTo(0,0)}catch(e){}
 }
 
+function selectEntryFilter(status){
+  entryFilter=status;
+  if(page!==2) go(2); else render();
+  const activeChip=document.querySelector('.chips .chip.active');
+  if(activeChip){const chips=activeChip.parentElement; if(activeChip.offsetLeft<chips.scrollLeft || activeChip.offsetLeft+activeChip.offsetWidth>chips.scrollLeft+chips.clientWidth) activeChip.scrollIntoView({block:'nearest',inline:'nearest'});}
+}
+
 function records(){
   const prefix=period==='year'?month.slice(0,4):month;
   return db.expenses.filter(r=>{
@@ -1315,11 +1325,12 @@ function controls(){
       </div>
     `}
 
-    <label>集計基準</label>
+    <label>集計方法</label>
     <select onchange="basis=this.value;render()">
       <option value="purchase" ${basis==='purchase'?'selected':''}>購入日基準</option>
       <option value="payment" ${basis==='payment'?'selected':''}>支払月基準</option>
     </select>
+    <p class="muted" style="margin:8px 0 0;line-height:1.5">${basis==='purchase'?'商品やチケットを購入した月で集計します。':'クレジットカードは登録した引き落とし月、その他の支払いは購入月で集計します。引き落とし月が未入力の場合は購入月になります。'}</p>
   </div>`;
 }
 
@@ -1676,16 +1687,16 @@ function render(){
       `<div class="card">
         <div class="row">
           <b>期限・抽選状況</b>
-          <button type="button" class="sm ghost" onclick="go(2)">抽選を見る →</button>
+          <button type="button" class="sm ghost" onclick="entryFilter='すべて';go(2)">抽選を見る →</button>
         </div>
         <div class="grid3">
-          <div class="metric"><small>抽選待ち</small><b>${st.waitCount}件</b></div>
-          <div class="metric"><small>当選未払い</small><b class="${st.unpaidCount>0?'danger':''}">${st.unpaidCount}件</b></div>
+          <button type="button" class="metric" onclick="selectEntryFilter('抽選待ち')"><small>抽選待ち</small><b>${st.waitCount}件</b></button>
+          <button type="button" class="metric" onclick="selectEntryFilter('当選未払い')"><small>当選未払い</small><b class="${st.unpaidCount>0?'danger':''}">${st.unpaidCount}件</b></button>
           <div class="metric"><small>支出見込額</small><b>${yen(st.expectedTotal)}</b></div>
         </div>
         <small style="display:block;margin-top:8px;font-weight:700">直近の期限</small>
         ${deadlines.length?deadlines.map(d=>
-          `<div class="deadline-item" onclick="go(2)">
+          `<div class="deadline-item" onclick="entryFilter='すべて';go(2)">
             <div class="row">
               <span class="badge ${d.badge}">${esc(d.type)}</span>
               <small>${esc(fmtDateTime(d.dt))}</small>
@@ -1731,8 +1742,8 @@ function render(){
     h+=`<button type="button" class="primary" onclick="openEntryForm()">＋ エントリー登録</button><div style="height:12px"></div>
       <div class="card">
         <div class="grid3" style="margin:0">
-          <div class="metric"><small>抽選待ち</small><b>${st.waitCount}件</b></div>
-          <div class="metric"><small>当選未払い</small><b class="${st.unpaidCount>0?'danger':''}">${st.unpaidCount}件</b></div>
+          <button type="button" class="metric" onclick="selectEntryFilter('抽選待ち')"><small>抽選待ち</small><b>${st.waitCount}件</b></button>
+          <button type="button" class="metric" onclick="selectEntryFilter('当選未払い')"><small>当選未払い</small><b class="${st.unpaidCount>0?'danger':''}">${st.unpaidCount}件</b></button>
           <div class="metric"><small>支出見込額</small><b>${yen(st.expectedTotal)}</b></div>
         </div>
       </div>
