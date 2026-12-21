@@ -553,6 +553,9 @@
   .entry-sort { display:flex; align-items:center; gap:10px; margin-top:12px; }
   .entry-sort label { margin:0; white-space:nowrap; }
   .entry-sort select { flex:1; min-width:0; margin:0; }
+
+.date-clear-wrap{position:relative;min-width:0;width:100%}.date-clear-wrap input{padding-right:40px!important}.date-clear-wrap .date-clear{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:23px;height:23px;min-height:0;padding:0;border:0;border-radius:50%;background:#888;color:#fff;font-size:18px;line-height:23px;text-align:center}.date-clear-wrap .date-clear[hidden]{display:none!important}
+.oshi-heading{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;padding:0;background:transparent;text-align:left;font:inherit;min-height:24px}.oshi-chevron{width:10px;height:10px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-right:5px}.oshi-chevron.up{transform:rotate(225deg)}.oshi-person{display:flex;align-items:center;gap:8px;flex:1;min-width:0}.oshi-person .oshi-dot{flex:none;margin:0}.oshi-add{width:100%;text-align:left;font-weight:bold;margin-top:12px;padding:12px}
 </style>
 </head>
 <body>
@@ -583,7 +586,7 @@
 // 定数・初期データ定義
 // =========================
 const $=id=>document.getElementById(id);
-const APP_VERSION='0.9.16';
+const APP_VERSION='0.9.17';
 const IDB_NAME='oshilog-db';
 const IDB_VERSION=1;
 const IDB_STORE='state';
@@ -642,6 +645,7 @@ let eventOshiFilter='';
 let hiddenMoney=false;
 let budgetInputVisibleInHidden=false;
 let editingOshiIndex=null;
+let oshiOpen=false, oshiAddOpen=false;
 let editingFcId=null;
 let editExpenseId=null;
 let editEntryId=null;
@@ -1166,6 +1170,7 @@ async function runStorageTest(){
 // 計算・集計ロジック
 // =========================
 function go(p){
+  oshiOpen=false;oshiAddOpen=false;
   page=p;
   editExpenseId=null;
   editEntryId=null;
@@ -1174,6 +1179,7 @@ function go(p){
   editingFcId=null;
   budgetInputVisibleInHidden=false;
   render();
+  installDateClear($('main'));
   try{scrollTo(0,0)}catch(e){}
 }
 
@@ -1677,6 +1683,21 @@ function badgeCardHtml(){
     <p class="muted">アプリを開いたとき・操作時に更新します。閉じている間は自動更新されません。iPhoneでは通知の許可と、設定のバッジONが必要です。</p></div>`;
 }
 
+
+function syncDateClear(root=document){
+  root.querySelectorAll('.date-clear-wrap').forEach(w=>{const el=w.querySelector('input');w.querySelector('button').hidden=!el.value||el.disabled;});
+}
+function installDateClear(root=document){
+  root.querySelectorAll('input[type="date"],input[type="datetime-local"]').forEach(el=>{
+    if(el.closest('.date-clear-wrap'))return;
+    const w=document.createElement('div');w.className='date-clear-wrap';w.hidden=el.hidden;
+    el.before(w);w.appendChild(el);
+    const b=document.createElement('button');b.type='button';b.className='date-clear';b.textContent='×';b.setAttribute('aria-label','日付・日時をクリア');w.appendChild(b);
+    b.addEventListener('click',()=>{el.value='';el.classList.toggle('entry-required',el.required&&!el.disabled);el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));syncDateClear(w.parentElement);});
+    el.addEventListener('input',()=>syncDateClear(w.parentElement));el.addEventListener('change',()=>syncDateClear(w.parentElement));
+  });syncDateClear(root);
+}
+
 function render(){
   if(!isDataLoaded)return;
   document.body.style.setProperty('--accent',db.color);
@@ -1855,12 +1876,13 @@ function render(){
         <p style="margin:8px 0 0">${colors.map((c,i)=>`<button type="button" title="${colorNames[i]}" aria-label="${colorNames[i]}" class="swatch ${db.color===c?'selected':''}" style="background:${c}" onclick="db.color='${c}';save();render()"></button>`).join('')}</p>
       </div>
       <div class="card">
-        <b>推し管理</b>
+        <button type="button" class="oshi-heading" aria-expanded="${oshiOpen}" onclick="oshiOpen=!oshiOpen;oshiAddOpen=false;editingOshiIndex=null;render()"><b>推し管理</b><span class="oshi-chevron ${oshiOpen?'up':''}"></span></button>
+        ${oshiOpen?`
         ${db.oshis.map((o,idx)=>{
           const isEd=editingOshiIndex===idx;
           return `<div class="item">
             <div class="row">
-              <span><i class="oshi-dot" style="background:${esc(o.color)}"></i><b>${esc(o.name)}</b> <small>${esc(o.group)}</small></span>
+              <div class="oshi-person"><i class="oshi-dot" style="background:${esc(o.color)}"></i><div style="min-width:0;overflow-wrap:anywhere"><b>${esc(o.name)}</b>${o.group?`<small style="display:block">${esc(o.group)}</small>`:''}</div></div>
               <div style="display:flex;gap:6px">
                 <button type="button" class="sm" onclick="editingOshiIndex=${isEd?null:idx};render()">${isEd?'閉じる':'編集'}</button>
                 <button type="button" class="sm danger-btn" onclick="askDeleteOshi(${idx})">削除</button>
@@ -1881,13 +1903,14 @@ function render(){
             `:''}
           </div>`;
         }).join('')||'<p class="muted" style="margin:8px 0 0">未登録</p>'}
-        <div class="edit-box" style="margin-top:10px">
-          <b style="font-size:14px">＋ 新しい推しを追加</b>
+        <button type="button" class="oshi-add" aria-expanded="${oshiAddOpen}" onclick="oshiAddOpen=!oshiAddOpen;render()">＋ 新しい推しを追加</button>
+        ${oshiAddOpen?`<div class="edit-box" style="margin-top:10px">
           <label>名前</label><input id="oname">
           <label>所属グループ</label><input id="ogroup">
           <label>推しカラー</label><select id="ocolor">${colors.map((c,i)=>`<option value="${c}">${colorNames[i]}</option>`).join('')}</select>
           <p style="margin-bottom:0"><button type="button" onclick="addOshi()">推しを追加</button></p>
-        </div>
+        </div>`:''}
+        `:''}
       </div>`+
       `<div class="card"><b>予定への自動登録</b><p class="muted">当選未払い・支払済みのイベントは、予定に自動登録されます。</p><label style="display:flex;align-items:center;gap:8px;margin:0;color:inherit"><input type="checkbox" style="width:20px;height:20px;flex:none;margin:0;accent-color:var(--accent)" ${db.autoEventMode==='ask'?'checked':''} onchange="db.autoEventMode=this.checked?'ask':'on';save()">自動登録時にメッセージを表示する</label></div>`+badgeCardHtml()+fanClubCardHtml()+
       `<div class="card"><b>アプリの更新</b><p class="muted">現在のバージョン：${APP_VERSION}</p><button type="button" onclick="checkAppUpdate(true)">最新版に更新</button></div>`+
@@ -1899,6 +1922,7 @@ function render(){
       </div>`+diagCardHtml();
   }
   $('main').innerHTML=h;
+  installDateClear($('main'));
   updateIconBadge();
 }
 
@@ -1942,9 +1966,9 @@ function renderEventsPage(){
     const selData=getItemsForDate(selectedDate,eventOshiFilter);
     h+=`<div class="card">
       <div style="text-align:center;margin-bottom:10px"><b>${y}年 ${m}月</b></div>
-      <div class="cal-header">
+      <div class="row-nowrap" style="margin-top:8px;margin-bottom:10px">
         <button type="button" class="sm ghost" style="flex:1" onclick="eventMonth=shiftMonth(eventMonth,-1);render()">◀ 前月</button>
-        <button type="button" class="sm ghost" style="flex:1;white-space:nowrap" onclick="selectedDate=localDate();eventMonth=selectedDate.slice(0,7);render()">今月に戻る</button>
+        <button type="button" class="sm ghost" onclick="selectedDate=localDate();eventMonth=selectedDate.slice(0,7);render()">今月に戻る</button>
         <button type="button" class="sm ghost" style="flex:1" onclick="eventMonth=shiftMonth(eventMonth,1);render()">翌月 ▶</button>
       </div>
       <div class="cal-grid">
@@ -2095,6 +2119,7 @@ function openExpenseForm(id){
       <button type="button" onclick="go(1)">戻る</button>
     </form>
   </div>`;
+  installDateClear($('main'));
   try{scrollTo(0,0)}catch(e){}
 }
 
@@ -2162,7 +2187,7 @@ function addExtraPerformance(){
   row.querySelector('.x-mode').value=mode;
   const refresh=()=>{const t=row.querySelector('.x-mode').value==='total';row.querySelectorAll('[data-x-amount]').forEach(b=>{const on=b.dataset.xAmount===row.querySelector('.x-mode').value;b.classList.toggle('primary',on);b.setAttribute('aria-pressed',String(on));});row.querySelector('.x-total-box').hidden=!t;row.querySelector('.x-detail-box').hidden=t;refreshEntryFields()};
   row.querySelectorAll('[data-x-amount]').forEach(b=>b.addEventListener('click',()=>{row.querySelector('.x-mode').value=b.dataset.xAmount;refresh();}));
-  row.addEventListener('input',refresh);row.addEventListener('change',refresh);$('e-extra').appendChild(row);refresh();
+  row.addEventListener('input',refresh);row.addEventListener('change',refresh);$('e-extra').appendChild(row);installDateClear(row);refresh();
 }
 function extraPerformances(){
   if($('e-performance-mode')?.value!=='multi')return [];
@@ -2191,7 +2216,8 @@ function updateEntryCalcPreview(){
 function refreshEntryFields(){
   const status=$('e-status').value, planned=status==='申込予定', waiting=status==='抽選待ち', won=['当選未払い','支払済み'].includes(status), total=$('e-mode').value==='total';
   function field(id,visible,required=false,undated=false){
-    const el=$(id), label=el.previousElementSibling;
+    const el=$(id), wrap=el.closest('.date-clear-wrap'), label=(wrap||el).previousElementSibling;
+    if(wrap)wrap.hidden=!visible;
     el.hidden=!visible; label.hidden=!visible;
     el.required=visible&&required&&!(undated&&$(id+'-unknown').checked);
     el.classList.toggle('entry-required',el.required&&!el.value.trim());
@@ -2203,7 +2229,8 @@ function refreshEntryFields(){
   field('e-applyStart',planned,planned,true);field('e-applyEnd',planned,planned,true);field('e-resultDate',planned||waiting,waiting,true);field('e-payDue',planned||waiting||status==='当選未払い',status==='当選未払い',true);
   field('e-total',total,!planned);field('e-unitPrice',!total,!planned);field('e-fee',!total);field('e-applyCount',true,true);const single=Number($('e-applyCount').value)===1;const w=$('e-winCount');if(status==='落選')w.value='0';else if(won&&single){w.value='1';w.dataset.auto='1';}else if(w.dataset.auto==='1'||(won&&w.value==='0')){w.value='';delete w.dataset.auto;}w.min=won?'1':'0';w.max=$('e-applyCount').value;field('e-winCount',won&&!single,won&&!single);w.parentElement.hidden=!(won&&!single);field('e-actual',won);field('e-memo',true);
   $('prev-win').parentElement.hidden=!won;
-  document.querySelectorAll('#e-extra .extra-performance').forEach(r=>{const t=r.querySelector('.x-mode').value==='total';for(const [cls,req] of [['x-name',false],['x-date',false],['x-count',true],['x-total',!planned&&t],['x-unit',!planned&&!t],['x-fee',false]]){const el=r.querySelector('.'+cls),label=el.previousElementSibling;el.required=req&&$('e-performance-mode').value==='multi';el.classList.toggle('entry-required',el.required&&!el.value.trim());let m=label.querySelector('.entry-mark');if(!m){m=document.createElement('span');m.className='entry-mark';label.appendChild(m);}m.textContent=req?'必須':'任意';m.classList.toggle('req',req);}});
+  document.querySelectorAll('#e-extra .extra-performance').forEach(r=>{const t=r.querySelector('.x-mode').value==='total';for(const [cls,req] of [['x-name',false],['x-date',false],['x-count',true],['x-total',!planned&&t],['x-unit',!planned&&!t],['x-fee',false]]){const el=r.querySelector('.'+cls),label=(el.closest('.date-clear-wrap')||el).previousElementSibling;el.required=req&&$('e-performance-mode').value==='multi';el.classList.toggle('entry-required',el.required&&!el.value.trim());let m=label.querySelector('.entry-mark');if(!m){m=document.createElement('span');m.className='entry-mark';label.appendChild(m);}m.textContent=req?'必須':'任意';m.classList.toggle('req',req);}});
+  syncDateClear();
   updateEntryCalcPreview();
 }
 
@@ -2325,6 +2352,7 @@ function openEntryForm(id){
   }
   updateEntryMode();
   $('main').querySelector('form').addEventListener('input',event=>{const el=event.target;if(el.matches('input,select,textarea'))el.classList.toggle('entry-required',el.required&&!el.disabled&&!el.value.trim());});
+  installDateClear($('main'));
   try{scrollTo(0,0)}catch(err){}
 }
 
@@ -2571,6 +2599,7 @@ function openEventForm(id){
     addUrlRow('ev-urls','','');
   }
   renderTempPhotos();
+  installDateClear($('main'));
   try{scrollTo(0,0)}catch(err){}
 }
 
@@ -2691,6 +2720,7 @@ function addOshi(){
   const name=$('oname').value.trim();
   if(!name)return missingFields([$('oname')]);
   if(name==='指定なし'||db.oshis.some(o=>o.name===name))return notify('別の名前を入力してください');
+  oshiAddOpen=false;
   db.oshis.push({name,group:$('ogroup').value.trim(),color:$('ocolor').value});
   save();
   render();
