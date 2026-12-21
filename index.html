@@ -583,7 +583,7 @@
 // 定数・初期データ定義
 // =========================
 const $=id=>document.getElementById(id);
-const APP_VERSION='0.9.15';
+const APP_VERSION='0.9.16';
 const IDB_NAME='oshilog-db';
 const IDB_VERSION=1;
 const IDB_STORE='state';
@@ -1889,7 +1889,7 @@ function render(){
           <p style="margin-bottom:0"><button type="button" onclick="addOshi()">推しを追加</button></p>
         </div>
       </div>`+
-      `<div class="card"><b>予定への自動登録</b><p class="muted">当選未払い・支払済みのイベントは自動登録されます。確認アラートの表示を設定できます。</p><select aria-label="予定への自動登録の確認" onchange="db.autoEventMode=this.value;save();render()"><option value="ask" ${db.autoEventMode==='ask'?'selected':''}>毎回確認</option><option value="on" ${db.autoEventMode==='on'?'selected':''}>確認を省略</option></select></div>`+badgeCardHtml()+fanClubCardHtml()+
+      `<div class="card"><b>予定への自動登録</b><p class="muted">当選未払い・支払済みのイベントは、予定に自動登録されます。</p><label style="display:flex;align-items:center;gap:8px;margin:0;color:inherit"><input type="checkbox" style="width:20px;height:20px;flex:none;margin:0;accent-color:var(--accent)" ${db.autoEventMode==='ask'?'checked':''} onchange="db.autoEventMode=this.checked?'ask':'on';save()">自動登録時にメッセージを表示する</label></div>`+badgeCardHtml()+fanClubCardHtml()+
       `<div class="card"><b>アプリの更新</b><p class="muted">現在のバージョン：${APP_VERSION}</p><button type="button" onclick="checkAppUpdate(true)">最新版に更新</button></div>`+
       `<div class="card">
         <b>データ管理</b>
@@ -1941,10 +1941,11 @@ function renderEventsPage(){
 
     const selData=getItemsForDate(selectedDate,eventOshiFilter);
     h+=`<div class="card">
+      <div style="text-align:center;margin-bottom:10px"><b>${y}年 ${m}月</b></div>
       <div class="cal-header">
-        <button type="button" class="sm ghost" onclick="eventMonth=shiftMonth(eventMonth,-1);render()">◀ 前月</button>
-        <b>${y}年 ${m}月</b>
-        <button type="button" class="sm ghost" onclick="eventMonth=shiftMonth(eventMonth,1);render()">翌月 ▶</button>
+        <button type="button" class="sm ghost" style="flex:1" onclick="eventMonth=shiftMonth(eventMonth,-1);render()">◀ 前月</button>
+        <button type="button" class="sm ghost" style="flex:1;white-space:nowrap" onclick="selectedDate=localDate();eventMonth=selectedDate.slice(0,7);render()">今月に戻る</button>
+        <button type="button" class="sm ghost" style="flex:1" onclick="eventMonth=shiftMonth(eventMonth,1);render()">翌月 ▶</button>
       </div>
       <div class="cal-grid">
         <div class="cal-dow sun">日</div><div class="cal-dow">月</div><div class="cal-dow">火</div>
@@ -2193,7 +2194,7 @@ function refreshEntryFields(){
     const el=$(id), label=el.previousElementSibling;
     el.hidden=!visible; label.hidden=!visible;
     el.required=visible&&required&&!(undated&&$(id+'-unknown').checked);
-    el.classList.toggle('entry-required',visible&&required);
+    el.classList.toggle('entry-required',el.required&&!el.value.trim());
     let mark=label.querySelector('.entry-mark');if(!mark){mark=document.createElement('span');mark.className='entry-mark';label.appendChild(mark);}
     mark.textContent=required?'必須':'任意';mark.classList.toggle('req',required);
     if(undated){const u=$(id+'-unknown');u.parentElement.hidden=!visible;el.disabled=u.checked;}
@@ -2202,7 +2203,7 @@ function refreshEntryFields(){
   field('e-applyStart',planned,planned,true);field('e-applyEnd',planned,planned,true);field('e-resultDate',planned||waiting,waiting,true);field('e-payDue',planned||waiting||status==='当選未払い',status==='当選未払い',true);
   field('e-total',total,!planned);field('e-unitPrice',!total,!planned);field('e-fee',!total);field('e-applyCount',true,true);const single=Number($('e-applyCount').value)===1;const w=$('e-winCount');if(status==='落選')w.value='0';else if(won&&single){w.value='1';w.dataset.auto='1';}else if(w.dataset.auto==='1'||(won&&w.value==='0')){w.value='';delete w.dataset.auto;}w.min=won?'1':'0';w.max=$('e-applyCount').value;field('e-winCount',won&&!single,won&&!single);w.parentElement.hidden=!(won&&!single);field('e-actual',won);field('e-memo',true);
   $('prev-win').parentElement.hidden=!won;
-  document.querySelectorAll('#e-extra .extra-performance').forEach(r=>{const t=r.querySelector('.x-mode').value==='total';for(const [cls,req] of [['x-name',false],['x-date',false],['x-count',true],['x-total',!planned&&t],['x-unit',!planned&&!t],['x-fee',false]]){const el=r.querySelector('.'+cls),label=el.previousElementSibling;el.required=req&&$('e-performance-mode').value==='multi';el.classList.toggle('entry-required',req);let m=label.querySelector('.entry-mark');if(!m){m=document.createElement('span');m.className='entry-mark';label.appendChild(m);}m.textContent=req?'必須':'任意';m.classList.toggle('req',req);}});
+  document.querySelectorAll('#e-extra .extra-performance').forEach(r=>{const t=r.querySelector('.x-mode').value==='total';for(const [cls,req] of [['x-name',false],['x-date',false],['x-count',true],['x-total',!planned&&t],['x-unit',!planned&&!t],['x-fee',false]]){const el=r.querySelector('.'+cls),label=el.previousElementSibling;el.required=req&&$('e-performance-mode').value==='multi';el.classList.toggle('entry-required',el.required&&!el.value.trim());let m=label.querySelector('.entry-mark');if(!m){m=document.createElement('span');m.className='entry-mark';label.appendChild(m);}m.textContent=req?'必須':'任意';m.classList.toggle('req',req);}});
   updateEntryCalcPreview();
 }
 
@@ -2323,6 +2324,7 @@ function openEntryForm(id){
     addUrlRow('entry-urls','','');
   }
   updateEntryMode();
+  $('main').querySelector('form').addEventListener('input',event=>{const el=event.target;if(el.matches('input,select,textarea'))el.classList.toggle('entry-required',el.required&&!el.disabled&&!el.value.trim());});
   try{scrollTo(0,0)}catch(err){}
 }
 
