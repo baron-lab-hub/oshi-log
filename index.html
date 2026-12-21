@@ -566,6 +566,7 @@
 <div id="modal-backdrop" role="dialog" aria-modal="true">
   <div class="modal-card">
     <p id="modal-message"></p>
+    <label id="modal-skip-label" hidden style="display:flex;align-items:center;gap:8px;margin:0 0 16px;font-size:14px;color:#333"><input type="checkbox" id="modal-skip-check" style="width:20px;height:20px;flex:none;margin:0;accent-color:var(--accent)">今後このメッセージを表示しない</label>
     <div class="modal-actions">
       <button type="button" id="modal-cancel-btn" class="ghost" onclick="closeModal(false)">キャンセル</button>
       <button type="button" id="modal-confirm-btn" style="background:#b33;color:#fff;border-color:#922;font-weight:700" onclick="closeModal(true)">削除する</button>
@@ -582,7 +583,7 @@
 // 定数・初期データ定義
 // =========================
 const $=id=>document.getElementById(id);
-const APP_VERSION='0.9.13';
+const APP_VERSION='0.9.15';
 const IDB_NAME='oshilog-db';
 const IDB_VERSION=1;
 const IDB_STORE='state';
@@ -730,6 +731,8 @@ function notify(msg){
   toastTimer=setTimeout(()=>{el.style.display='none';},2800);
 }
 function openModal(msg,confirmText,onConfirm,cancelText="キャンセル",neutral=false,onCancel=null){
+  $("modal-skip-label").hidden=true;
+  $("modal-skip-check").checked=false;
   modalCancelCallback=onCancel;
   $("modal-cancel-btn").hidden=!cancelText;
   $("modal-cancel-btn").textContent=cancelText;
@@ -879,7 +882,7 @@ function normalizeDb(raw){
     fanClubs:Array.isArray(raw.fanClubs)?raw.fanClubs.map(normalizeFanClub):[],
     budgets:(raw.budgets&&typeof raw.budgets==='object')?raw.budgets:{},
     entrySort:entrySortOptions.includes(raw.entrySort)?raw.entrySort:entrySortOptions[0],
-    autoEventMode:["ask","on","off"].includes(raw.autoEventMode)?raw.autoEventMode:"ask",
+    autoEventMode:["ask","on","off"].includes(raw.autoEventMode)&&raw.autoEventMode!=='off'?raw.autoEventMode:"ask",
     badgeEnabled:raw.badgeEnabled===true,
     color:colors.includes(raw.color)?raw.color:colors[0],
     updatedAt:typeof raw.updatedAt==='string'?raw.updatedAt:new Date().toISOString()
@@ -1886,7 +1889,7 @@ function render(){
           <p style="margin-bottom:0"><button type="button" onclick="addOshi()">推しを追加</button></p>
         </div>
       </div>`+
-      `<div class="card"><b>予定への自動登録</b><p class="muted">当選未払い・支払済みのイベントを予定に登録します。</p><select aria-label="予定への自動登録" onchange="db.autoEventMode=this.value;save();render()"><option value="ask" ${db.autoEventMode==='ask'?'selected':''}>毎回確認</option><option value="on" ${db.autoEventMode==='on'?'selected':''}>ON（自動登録）</option><option value="off" ${db.autoEventMode==='off'?'selected':''}>OFF（手動登録）</option></select></div>`+badgeCardHtml()+fanClubCardHtml()+
+      `<div class="card"><b>予定への自動登録</b><p class="muted">当選未払い・支払済みのイベントは自動登録されます。確認アラートの表示を設定できます。</p><select aria-label="予定への自動登録の確認" onchange="db.autoEventMode=this.value;save();render()"><option value="ask" ${db.autoEventMode==='ask'?'selected':''}>毎回確認</option><option value="on" ${db.autoEventMode==='on'?'selected':''}>確認を省略</option></select></div>`+badgeCardHtml()+fanClubCardHtml()+
       `<div class="card"><b>アプリの更新</b><p class="muted">現在のバージョン：${APP_VERSION}</p><button type="button" onclick="checkAppUpdate(true)">最新版に更新</button></div>`+
       `<div class="card">
         <b>データ管理</b>
@@ -2209,8 +2212,9 @@ function entryStatusChanged(){
   if(!['当選未払い','支払済み'].includes(status)){entryAutoChoice=null;return;}
   const existing=db.entries.find(x=>x.id===editEntryId);
   const linked=existing&&db.events.some(ev=>ev.sourceEntryId===existing.id||ev.id===existing.linkedEventId);
-  if(linked||db.autoEventMode!=='ask'||entryAutoChoice!==null)return;
-  openModal('予定への自動登録\n\n当選したイベントを予定に自動登録しますか？\n「はい」を選択すると、次回から確認せずに自動登録します。','はい',()=>{entryAutoChoice=true;},'いいえ',true,()=>{entryAutoChoice=false;});
+  if(db.autoEventMode!=='ask'||entryAutoChoice!==null)return;
+  openModal('予定への自動登録\n\n当選したイベントは、保存時に予定へ自動登録されます。','OK',()=>{entryAutoChoice=$('modal-skip-check').checked;},'',true);
+  $('modal-skip-label').hidden=false;
 }
 function openEntryForm(id){
   entryAutoChoice=null;
@@ -2408,7 +2412,7 @@ function submitEntry(){
   const eligible=['当選未払い','支払済み'].includes(entry.status)&&!!entry.eventDate;
   const linkedEvent=db.events.some(ev=>ev.sourceEntryId===entry.id||ev.id===entry.linkedEventId);
   if(['当選未払い','支払済み'].includes(entry.status)&&entryAutoChoice===true)db.autoEventMode='on';
-  if(eligible&&(linkedEvent||db.autoEventMode==='on')){upsertEntryEvent(entry);toastMsg=entry.status==='支払済み'?'支出・予定に連携しました':'予定に連携しました';}
+  if(eligible){upsertEntryEvent(entry);toastMsg=entry.status==='支払済み'?'支出・予定に連携しました':'予定に連携しました';}
   db.entries=db.entries.filter(x=>x.id!==entry.id);
   db.entries.push(entry);
   extras.forEach(x=>db.entries.push({...entry,...x,id:uid(),actualAmount:null,winCount:null,linkedExpenseId:null,linkedEventId:null}));
