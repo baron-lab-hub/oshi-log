@@ -590,7 +590,7 @@
 // 定数・初期データ定義
 // =========================
 const $=id=>document.getElementById(id);
-const APP_VERSION='0.9.18';
+const APP_VERSION='0.9.19';
 const IDB_NAME='oshilog-db';
 const IDB_VERSION=1;
 const IDB_STORE='state';
@@ -760,7 +760,7 @@ function resetToCurrentPeriod(){
 }
 function getOshiColor(name){
   const o=db.oshis.find(x=>x.name===name);
-  return o?o.color:db.color;
+  return o?o.color:'#666666';
 }
 function notify(msg){
   const el=$('toast');
