@@ -590,7 +590,7 @@
 // 定数・初期データ定義
 // =========================
 const $=id=>document.getElementById(id);
-const APP_VERSION='0.9.20';
+const APP_VERSION='0.9.21';
 const IDB_NAME='oshilog-db';
 const IDB_VERSION=1;
 const IDB_STORE='state';
@@ -2033,7 +2033,7 @@ function renderEventsPage(){
         </div>
         <div style="margin-top:4px;font-weight:700">${esc(l.entry.eventName)}</div>
         ${performanceDateHtml(l.entry.eventDate)}
-        <div style="margin-top:6px"><button type="button" class="sm ghost" onclick="go(2)">抽選詳細を見る</button></div>
+        <div style="margin-top:6px"><button type="button" class="sm ghost" onclick="go(2)">詳細を確認 →</button></div>
       </div>`).join('')}
     </div>`;
   }else{
@@ -2081,7 +2081,7 @@ function eventCardHtml(ev,compact){
     ${ev.memoryMemo?`<div class="preview-box" style="margin-top:8px;padding:8px 10px"><small style="font-weight:700">思い出メモ</small><p style="margin:4px 0 0;font-size:13px;display:block;white-space:pre-wrap">${esc(ev.memoryMemo)}</p></div>`:''}
     ${ev.photos&&ev.photos.length?`<div class="photo-grid">${ev.photos.map(src=>`<div class="photo-item"><img src="${src}" alt="思い出写真" onclick="openImgPreview(this.src)"></div>`).join('')}</div>`:''}
     <div style="margin-top:10px;display:flex;gap:8px">
-      <button type="button" class="sm" onclick="openEventForm('${esc(ev.id)}')">編集・思い出記録</button>
+      <button type="button" class="sm" onclick="openEventForm('${esc(ev.id)}')">詳細を確認 →</button>
       <button type="button" class="sm danger-btn" onclick="askDeleteEvent('${esc(ev.id)}')">削除</button>
     </div>
   </div>`;
