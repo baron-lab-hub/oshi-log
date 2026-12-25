@@ -590,7 +590,7 @@
 // 定数・初期データ定義
 // =========================
 const $=id=>document.getElementById(id);
-const APP_VERSION='0.9.19';
+const APP_VERSION='0.9.20';
 const IDB_NAME='oshilog-db';
 const IDB_VERSION=1;
 const IDB_STORE='state';
@@ -642,6 +642,7 @@ let month=localDate().slice(0,7);
 let filter='';
 let analysisMode='cat';
 let entryFilter='すべて';
+let entryOshiFilter='';
 let eventView='calendar';
 let eventMonth=localDate().slice(0,7);
 let selectedDate=localDate();
@@ -845,7 +846,7 @@ function normalizeEntry(r){
     createdAt:Number(r.createdAt)||Number(String(r.id||'').slice(0,13))||0,
     eventName:String(r.eventName||''),
     oshi:String(r.oshi||'指定なし'),
-    eventDate:String(r.eventDate||''),
+    eventDate:String(r.eventDate||''),venue:String(r.venue||''),openTime:String(r.openTime||''),startTime:String(r.startTime||''),
     applyStartUnknown:!!r.applyStartUnknown,
     applyStart:String(r.applyStart||''),
     applyEndUnknown:!!r.applyEndUnknown,
@@ -1220,7 +1221,7 @@ function go(p){
 }
 
 function selectEntryFilter(status){
-  entryFilter=status;
+  entryFilter=status;entryOshiFilter='';
   if(page!==2) go(2); else render();
 
 }
@@ -1826,9 +1827,9 @@ function render(){
         <label>推し別絞り込み</label>
         <select onchange="filter=this.value;render()">
           <option value="">すべて</option>
-          ${db.oshis.map(o=>`<option value="${esc(o.name)}" ${filter===o.name?'selected':''}>${esc(o.name)}</option>`).join('')}
+          ${db.oshis.map(o=>`<option value="${esc(o.name)}" ${filter===o.name?'selected':''}>${esc(o.name)}</option>`).join('')}<option value="指定なし" ${filter==='指定なし'?'selected':''}>その他</option>
         </select>
-        ${filter?`<div class="row" style="margin-top:12px;padding:10px;background:var(--bg,#f7f6f2);border-radius:10px"><span>${esc(filter)}の支出合計</span><b>${yen(records().reduce((a,r)=>a+Number(r.amount||0),0))}</b></div>`:''}
+        ${filter?`<div class="row" style="margin-top:12px;padding:10px;background:var(--bg,#f7f6f2);border-radius:10px"><span>${esc(filter==='指定なし'?'その他':filter)}の支出合計</span><b>${yen(records().reduce((a,r)=>a+Number(r.amount||0),0))}</b></div>`:''}
         ${records().slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).map(r=>
           `<div class="item">
             <small>${esc(r.date)} · ${esc(r.cat)} · <i class="oshi-dot" style="background:${esc(getOshiColor(r.oshi))}"></i>${esc(r.oshi)}</small>
@@ -1844,7 +1845,7 @@ function render(){
       </div>`;
   }else if(page===2){
     const st=entrySummaryStats();
-    const filtered=sortEntries(db.entries.filter(e=>entryFilter==='すべて'||e.status===entryFilter),db.entrySort);
+    const filtered=sortEntries(db.entries.filter(e=>(entryFilter==='すべて'||e.status===entryFilter)&&(!entryOshiFilter||e.oshi===entryOshiFilter)),db.entrySort);
 
     h+=`<button type="button" class="primary" onclick="openEntryForm()">＋ エントリー登録</button><div style="height:12px"></div>
       <div class="card">
@@ -1861,7 +1862,7 @@ function render(){
             `<button type="button" class="chip ${entryFilter===s?'active':''}" onclick="entryFilter='${s}';render()">${esc(s)}</button>`
           ).join('')}
         </div>
-        <div class="entry-sort"><label for="entry-sort">並び替え</label><select id="entry-sort" onchange="db.entrySort=this.value;save();render()">${opt(entrySortOptions,db.entrySort)}</select></div>
+        <label>推し別絞り込み</label><select onchange="entryOshiFilter=this.value;render()"><option value="">すべて</option>${opt(db.oshis.map(o=>o.name),entryOshiFilter)}<option value="指定なし" ${entryOshiFilter==='指定なし'?'selected':''}>その他</option></select><div class="entry-sort"><label for="entry-sort">並び替え</label><select id="entry-sort" onchange="db.entrySort=this.value;save();render()">${opt(entrySortOptions,db.entrySort)}</select></div>
       </div>
       ${filtered.length?filtered.map(e=>{
         const maxC=entryMaxCost(e);
@@ -1974,7 +1975,7 @@ function renderEventsPage(){
       <label>推し別絞り込み</label>
       <select onchange="eventOshiFilter=this.value;render()">
         <option value="">すべて</option>
-        ${db.oshis.map(o=>`<option value="${esc(o.name)}" ${eventOshiFilter===o.name?'selected':''}>${esc(o.name)}</option>`).join('')}
+        ${db.oshis.map(o=>`<option value="${esc(o.name)}" ${eventOshiFilter===o.name?'selected':''}>${esc(o.name)}</option>`).join('')}<option value="指定なし" ${eventOshiFilter==='指定なし'?'selected':''}>その他</option>
       </select>
     </div>`;
 
@@ -2209,7 +2210,7 @@ function preferredEntryMode(){try{return localStorage.getItem('oshilog-entry-mod
 function updateEntryMode(){
   const total=$('e-mode').value==='total';
   document.querySelectorAll('[data-amount]').forEach(b=>{const on=b.dataset.amount===$('e-mode').value;b.classList.toggle('primary',on);b.setAttribute('aria-pressed',String(on));});
-  $('e-total-fields').hidden=!total;$('e-detail-fields').hidden=total;
+  $('e-total-fields').hidden=!total;$('e-total-label').textContent=$('e-basis').value==='all'?'合計金額（手数料込み・円）':'1枚（1口）あたりの金額（手数料込み・円）';$('e-detail-fields').hidden=total;
   refreshEntryFields();
 }
 function togglePerformanceMode(){
@@ -2222,15 +2223,15 @@ function addExtraPerformance(){
   const row=document.createElement('div');row.className='preview-box extra-performance';
   const count=Number($('e-applyCount').value||1), mode=$('e-mode').value;
   const amount=mode==='total'?Number($('e-total').value||0):Number($('e-unitPrice').value||0)+Number($('e-fee').value||0);
-  row.innerHTML=`<label>公演名（空欄なら共通名）</label><input class="x-name"><label>開催日</label><input class="x-date" type="date"><label>申込枚数（口数）</label><input class="x-count" type="number" min="1" step="1" value="${count}" required><label>金額入力方法</label><input type="hidden" class="x-mode"><div class="entry-switch"><button type="button" data-x-amount="total">まとめて入力</button><button type="button" data-x-amount="detail">内訳を入力</button></div><div class="x-total-box"><label>1枚（1口）あたりの金額（手数料込み・円）</label><input class="x-total" type="number" min="0" step="1" value="${amount}"></div><div class="x-detail-box"><label>チケット単価（円）</label><input class="x-unit" type="number" min="0" step="1" value="${Number($('e-unitPrice').value||0)}"><label>手数料（1枚・1口分・円）</label><input class="x-fee" type="number" min="0" step="1" value="${Number($('e-fee').value||0)}"></div><button type="button" onclick="this.parentElement.remove();updateEntryCalcPreview()">この公演を削除</button>`;
-  row.querySelector('.x-mode').value=mode;
-  const refresh=()=>{const t=row.querySelector('.x-mode').value==='total';row.querySelectorAll('[data-x-amount]').forEach(b=>{const on=b.dataset.xAmount===row.querySelector('.x-mode').value;b.classList.toggle('primary',on);b.setAttribute('aria-pressed',String(on));});row.querySelector('.x-total-box').hidden=!t;row.querySelector('.x-detail-box').hidden=t;refreshEntryFields()};
+  row.innerHTML=`<label>公演名（空欄なら共通名）</label><input class="x-name"><label>開催日</label><input class="x-date" type="date"><label>会場（任意）</label><input class="x-venue"><label>開場時間（任意）</label><input class="x-open" type="time"><label>開演・開始時間（任意）</label><input class="x-start" type="time"><label>申込枚数（口数）</label><input class="x-count" type="number" min="1" step="1" value="${count}" required><label>金額入力方法</label><input type="hidden" class="x-mode"><div class="entry-switch"><button type="button" data-x-amount="total">まとめて入力</button><button type="button" data-x-amount="detail">内訳を入力</button></div><div class="x-total-box"><label>入力する金額</label><select class="x-basis"><option value="all">全枚数（全口数）の合計金額</option><option value="unit">1枚（1口）あたりの金額</option></select><label class="x-total-label">合計金額（手数料込み・円）</label><input class="x-total" type="number" min="0" step="1" value="${amount}"></div><div class="x-detail-box"><label>チケット単価（円）</label><input class="x-unit" type="number" min="0" step="1" value="${Number($('e-unitPrice').value||0)}"><label>手数料（1枚・1口分・円）</label><input class="x-fee" type="number" min="0" step="1" value="${Number($('e-fee').value||0)}"></div><button type="button" onclick="this.parentElement.remove();updateEntryCalcPreview()">この公演を削除</button>`;
+  row.querySelector('.x-mode').value=mode;row.querySelector('.x-basis').value=mode==='total'?$('e-basis').value:'unit';
+  const refresh=()=>{const t=row.querySelector('.x-mode').value==='total';row.querySelectorAll('[data-x-amount]').forEach(b=>{const on=b.dataset.xAmount===row.querySelector('.x-mode').value;b.classList.toggle('primary',on);b.setAttribute('aria-pressed',String(on));});row.querySelector('.x-total-label').textContent=row.querySelector('.x-basis').value==='all'?'合計金額（手数料込み・円）':'1枚（1口）あたりの金額（手数料込み・円）';row.querySelector('.x-total-box').hidden=!t;row.querySelector('.x-detail-box').hidden=t;refreshEntryFields()};
   row.querySelectorAll('[data-x-amount]').forEach(b=>b.addEventListener('click',()=>{row.querySelector('.x-mode').value=b.dataset.xAmount;refresh();}));
   row.addEventListener('input',refresh);row.addEventListener('change',refresh);$('e-extra').appendChild(row);installDateClear(row);refresh();
 }
 function extraPerformances(){
   if($('e-performance-mode')?.value!=='multi')return [];
-  return [...document.querySelectorAll('#e-extra .extra-performance')].map(r=>({eventName:r.querySelector('.x-name').value.trim()||$('e-eventName').value.trim(),eventDate:r.querySelector('.x-date').value,applyCount:Number(r.querySelector('.x-count').value),amountMode:r.querySelector('.x-mode').value,totalAmount:Number(r.querySelector('.x-total').value),unitPrice:Number(r.querySelector('.x-unit').value),fee:Number(r.querySelector('.x-fee').value),fixedFee:0,perUnit:true}));
+  return [...document.querySelectorAll('#e-extra .extra-performance')].map(r=>({eventName:r.querySelector('.x-name').value.trim()||$('e-eventName').value.trim(),eventDate:r.querySelector('.x-date').value,applyCount:Number(r.querySelector('.x-count').value),amountMode:r.querySelector('.x-mode').value,totalAmount:Number(r.querySelector('.x-total').value),unitPrice:Number(r.querySelector('.x-unit').value),fee:Number(r.querySelector('.x-fee').value),fixedFee:0,perUnit:r.querySelector('.x-mode').value!=='total'||r.querySelector('.x-basis').value==='unit',venue:r.querySelector('.x-venue').value.trim(),openTime:r.querySelector('.x-open').value,startTime:r.querySelector('.x-start').value}));
 }
 function updateEntryCalcPreview(){
   const unitPrice=Math.max(0,parseInt($('e-unitPrice')?.value,10)||0);
@@ -2240,14 +2241,15 @@ function updateEntryCalcPreview(){
   const total=$('e-mode')?.value==='total';
   const fixed=0;
   const per=total?Number($('e-total').value||0):unitPrice+fee;
-  const maxC=per*applyCount+fixed;
+  const whole=total&&$('e-basis').value==='all';
+  const maxC=whole?per:per*applyCount+fixed;
   const extra=extraPerformances().reduce((a,x)=>a+entryMaxCost(x),0);
   if($('e-batch-total'))$('e-batch-total').textContent=yen(maxC+extra);
   if($('prev-max'))$('prev-max').textContent=yen(maxC);
   if($('prev-win')){
     const win=rawWin===''?null:Number(rawWin);
     const actual=$('e-actual').value;
-    const estimate=win===null?null:win===0?0:per*win+fixed;
+    const estimate=win===null?null:win===0?0:whole?Math.round(per*win/applyCount):per*win+fixed;
     $('prev-win').textContent=estimate===null?'未確定':yen(win===0?0:actual!==''?Number(actual):estimate);
     $('e-actual').placeholder=estimate===null?'自動計算':String(estimate);
   }
@@ -2291,6 +2293,7 @@ function openEntryForm(id){
     perUnit:true,fixedFee:0,amountMode:preferredEntryMode(),totalAmount:0,actualAmount:null,unitPrice:0,applyCount:1,winCount:null,fee:0,status:'申込予定',urls:[],memo:'',
     linkedExpenseId:null,linkedEventId:null
   };
+  const linked=db.events.find(ev=>ev.sourceEntryId===e.id||ev.id===e.linkedEventId);
   $('main').innerHTML=`<div class="card">
     <h2>${id?'エントリー編集':'エントリー登録'}</h2>
     <form novalidate onsubmit="event.preventDefault();if(validateInputForm(this))submitEntry()">
@@ -2310,7 +2313,7 @@ function openEntryForm(id){
       </div>
 
       <label>イベント開催日</label>
-      <input id="e-eventDate" type="date" value="${esc(e.eventDate)}">
+      <input id="e-eventDate" type="date" value="${esc(e.eventDate)}"><label>会場（任意）</label><input id="e-venue" value="${esc(linked?linked.venue:e.venue||'')}"><div class="two-col"><div><label>開場時間（任意）</label><input id="e-open" type="time" value="${esc(linked?linked.openTime:e.openTime||'')}"></div><div><label>開演・開始時間（任意）</label><input id="e-start" type="time" value="${esc(linked?linked.startTime:e.startTime||'')}"></div></div>
 
       <div class="two-col">
         <div>
@@ -2336,7 +2339,7 @@ function openEntryForm(id){
 
       <label>金額入力方法</label>
       <input type="hidden" id="e-mode" value="${e.amountMode==='total'?'total':'detail'}"><div class="entry-switch"><button type="button" data-amount="total" onclick="$('e-mode').value='total';updateEntryMode()">まとめて入力</button><button type="button" data-amount="detail" onclick="$('e-mode').value='detail';updateEntryMode()">内訳を入力</button></div>
-      <div id="e-total-fields"><label>1枚（1口）あたりの金額（手数料込み・円）</label><input id="e-total" type="number" min="0" step="1" value="${esc(e.perUnit?e.totalAmount||0:Math.round((e.totalAmount||0)/e.applyCount))}" oninput="updateEntryCalcPreview()"></div>
+      <div id="e-total-fields"><label>入力する金額</label><select id="e-basis" onchange="updateEntryMode()"><option value="all" ${!id||!e.perUnit?'selected':''}>全枚数（全口数）の合計金額</option><option value="unit" ${id&&e.perUnit?'selected':''}>1枚（1口）あたりの金額</option></select><label id="e-total-label">1枚（1口）あたりの金額（手数料込み・円）</label><input id="e-total" type="number" min="0" step="1" value="${esc(e.totalAmount||0)}" oninput="updateEntryCalcPreview()"></div>
       <div id="e-detail-fields"><div class="two-col">
         <div>
           <label>チケット単価（円）</label>
@@ -2433,7 +2436,7 @@ function submitEntry(){
     createdAt:existing?(existing.createdAt||Number(String(existing.id).slice(0,13))||0):Date.now(),
     eventName,
     oshi:$('e-oshi').value,
-    eventDate:$('e-eventDate').value,
+    eventDate:$('e-eventDate').value,venue:$('e-venue').value.trim(),openTime:$('e-open').value,startTime:$('e-start').value,
     applyStart:$('e-applyStart-unknown').checked?'':$('e-applyStart').value,
     applyStartUnknown:$('e-applyStart-unknown').checked,
     applyEnd:$('e-applyEnd-unknown').checked?'':$('e-applyEnd').value,
@@ -2442,7 +2445,7 @@ function submitEntry(){
     resultDateUnknown:$('e-resultDate-unknown').checked,
     payDue:$('e-payDue-unknown').checked?'':$('e-payDue').value,
     payDueUnknown:$('e-payDue-unknown').checked,
-    perUnit:true,fixedFee,amountMode,totalAmount,actualAmount,unitPrice,applyCount,winCount,fee,status,urls,
+    perUnit:amountMode!=='total'||$('e-basis').value==='unit',fixedFee,amountMode,totalAmount,actualAmount,unitPrice,applyCount,winCount,fee,status,urls,
     memo:$('e-memo').value,
     linkedExpenseId:existing?existing.linkedExpenseId:null,
     linkedEventId:existing?existing.linkedEventId:null
@@ -2514,7 +2517,7 @@ function upsertEntryEvent(entry){
     existing.oshi=entry.oshi;
     existing.eventDate=entry.eventDate||existing.eventDate;
     existing.ticketStatus=ticketMap[entry.status]||existing.ticketStatus;
-    existing.sourceEntryId=entry.id;
+    existing.sourceEntryId=entry.id;for(const k of ['venue','openTime','startTime'])if(entry[k]!==undefined)existing[k]=entry[k];
     if(['当選未払い','支払済み'].includes(entry.status)&&existing.attendStatus==='未定')existing.attendStatus='参加予定';
     entry.linkedEventId=existing.id;
     return true;
@@ -2525,9 +2528,9 @@ function upsertEntryEvent(entry){
       eventName:entry.eventName,
       oshi:entry.oshi,
       eventDate:entry.eventDate||'',
-      venue:'',
-      openTime:'',
-      startTime:'',
+      venue:entry.venue||'',
+      openTime:entry.openTime||'',
+      startTime:entry.startTime||'',
       seat:'',
       ticketStatus:ticketMap[entry.status]||'申込中',
       attendStatus:['当選未払い','支払済み'].includes(entry.status)?'参加予定':'未定',
@@ -2734,6 +2737,7 @@ function submitEvent(){
 
   db.events=db.events.filter(x=>x.id!==ev.id);
   db.events.push(ev);
+  const source=db.entries.find(e=>e.id===ev.sourceEntryId||e.linkedEventId===ev.id);if(source)for(const k of ['venue','openTime','startTime'])source[k]=ev[k];
   if(ev.eventDate){
     eventMonth=ev.eventDate.slice(0,7);
     selectedDate=ev.eventDate;
@@ -2786,7 +2790,7 @@ function saveEditOshi(idx){
     db.events.forEach(ev=>{if(ev.oshi===oldName)ev.oshi=newName;});
     db.fanClubs.forEach(fc=>{if(fc.oshi===oldName)fc.oshi=newName;});
     if(filter===oldName)filter=newName;
-    if(eventOshiFilter===oldName)eventOshiFilter=newName;
+    if(eventOshiFilter===oldName)eventOshiFilter=newName;if(entryOshiFilter===oldName)entryOshiFilter=newName;
   }
 
   editingOshiIndex=null;
