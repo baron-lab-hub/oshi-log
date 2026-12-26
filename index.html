@@ -592,7 +592,7 @@
 // 定数・初期データ定義
 // =========================
 const $=id=>document.getElementById(id);
-const APP_VERSION='0.9.22';
+const APP_VERSION='0.9.23';
 const IDB_NAME='oshilog-db';
 const IDB_VERSION=1;
 const IDB_STORE='state';
@@ -1833,15 +1833,13 @@ function render(){
         </select>
         ${filter?`<div class="row" style="margin-top:12px;padding:10px;background:var(--bg,#f7f6f2);border-radius:10px"><span>${esc(filter==='指定なし'?'その他':filter)}の支出合計</span><b>${yen(records().reduce((a,r)=>a+Number(r.amount||0),0))}</b></div>`:''}
         ${records().slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).map(r=>
-          `<div class="item">
+          `<div class="item swipe-shell" data-swipe-kind="expense" data-swipe-id="${esc(r.id)}"><div class="swipe-face">
             <small>${esc(r.date)} · ${esc(r.cat)} · <i class="oshi-dot" style="background:${esc(getOshiColor(r.oshi))}"></i>${esc(r.oshi)}</small>
-            <div class="row"><b>${esc(r.name)}</b><b>${yen(r.amount)}</b></div>
+            ${detailTitle(r.name,"expense",r.id)}
+            <b>${yen(r.amount)}</b>
             <small>${esc(r.pay)} ${esc(r.bill)}</small>
             ${r.memo?`<p style="margin:6px 0">${esc(r.memo)}</p>`:''}
-            <div style="margin-top:8px">
-              <button type="button" class="sm" onclick="openExpenseForm('${esc(r.id)}')">編集</button>
-              <button type="button" class="sm danger-btn" onclick="askDeleteExpense('${esc(r.id)}')">削除</button>
-            </div>
+            </div>${swipeDelete("expense",r.id)}
           </div>`
         ).join('')||'<p class="muted">記録なし</p>'}
       </div>`;
@@ -2988,7 +2986,7 @@ let swipeStart=null, suppressSwipeClick=0;
 document.addEventListener('touchstart',e=>{const row=e.target.closest('.swipe-shell');if(e.touches.length!==1||!row){swipeStart=null;return;}const t=e.touches[0];swipeStart={row,x:t.clientX,y:t.clientY};},{passive:true});
 document.addEventListener('touchend',e=>{if(!swipeStart)return;const {row,x,y}=swipeStart;swipeStart=null;const t=e.changedTouches[0];if(!t)return;const dx=t.clientX-x,dy=t.clientY-y;if(Math.abs(dx)<45||Math.abs(dx)<Math.abs(dy)*1.4)return;suppressSwipeClick=Date.now()+350;document.querySelectorAll('.swipe-open').forEach(el=>setSwipe(el,false));setSwipe(row,dx<0);},{passive:true});
 document.addEventListener('touchcancel',()=>{swipeStart=null;},{passive:true});
-document.addEventListener('click',e=>{if(Date.now()<suppressSwipeClick){e.preventDefault();e.stopImmediatePropagation();return;}const del=e.target.closest('[data-delete-kind]');if(del){setSwipe(del.closest('.swipe-shell'),false);if(del.dataset.deleteKind==='entry')askDeleteEntry(del.dataset.deleteId);else askDeleteEvent(del.dataset.deleteId);return;}const title=e.target.closest('[data-detail-kind]');const opened=document.querySelector('.swipe-open');if(opened){setSwipe(opened,false);if(opened.contains(e.target))return;}if(title){if(title.dataset.detailKind==='entry'){if(page!==2)go(2);openEntryForm(title.dataset.detailId);}else openEventForm(title.dataset.detailId);}},true);
+document.addEventListener('click',e=>{if(Date.now()<suppressSwipeClick){e.preventDefault();e.stopImmediatePropagation();return;}const del=e.target.closest('[data-delete-kind]');if(del){setSwipe(del.closest('.swipe-shell'),false);if(del.dataset.deleteKind==='entry')askDeleteEntry(del.dataset.deleteId);else if(del.dataset.deleteKind==='expense')askDeleteExpense(del.dataset.deleteId);else askDeleteEvent(del.dataset.deleteId);return;}const title=e.target.closest('[data-detail-kind]');const opened=document.querySelector('.swipe-open');if(opened){setSwipe(opened,false);if(opened.contains(e.target))return;}if(title){if(title.dataset.detailKind==='entry'){if(page!==2)go(2);openEntryForm(title.dataset.detailId);}else if(title.dataset.detailKind==='expense')openExpenseForm(title.dataset.detailId);else openEventForm(title.dataset.detailId);}},true);
 </script>
 </body>
 </html>
