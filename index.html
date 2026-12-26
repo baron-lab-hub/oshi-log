@@ -560,6 +560,8 @@
 
 .date-clear-wrap{position:relative;min-width:0;width:100%}.date-clear-wrap input{padding-right:40px!important}.date-clear-wrap .date-clear{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:23px;height:23px;min-height:0;padding:0;border:0;border-radius:50%;background:#888;color:#fff;font-size:18px;line-height:23px;text-align:center}.date-clear-wrap .date-clear[hidden]{display:none!important}
 .oshi-heading{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;padding:0;background:transparent;text-align:left;font:inherit;min-height:24px}.oshi-chevron{width:10px;height:10px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-right:5px}.oshi-chevron.up{transform:rotate(225deg)}.oshi-person{display:flex;align-items:center;gap:8px;flex:1;min-width:0}.oshi-person .oshi-dot{flex:none;margin:0}.oshi-add{width:100%;text-align:left;font-weight:bold;margin-top:12px;padding:12px}
+
+.swipe-shell{position:relative;overflow:hidden;touch-action:pan-y}.swipe-face{position:relative;z-index:1;transition:transform .18s ease;background:inherit}.swipe-shell.swipe-open .swipe-face{transform:translateX(-88px)}.swipe-delete{position:absolute;right:0;top:0;bottom:0;width:88px;background:#c93434;color:white;border:0;border-radius:0;z-index:0;visibility:hidden}.swipe-open .swipe-delete{visibility:visible}.detail-title{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;border:0;background:transparent;color:inherit;padding:0;margin:6px 0 4px;font-size:17px;font-weight:700;min-height:0;box-shadow:none}.detail-title span:first-child{min-width:0;overflow-wrap:anywhere}.detail-title span:last-child{color:#777;flex:none}.venue-search{text-align:right;margin-top:5px}.venue-search[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -590,7 +592,7 @@
 // 定数・初期データ定義
 // =========================
 const $=id=>document.getElementById(id);
-const APP_VERSION='0.9.21';
+const APP_VERSION='0.9.22';
 const IDB_NAME='oshilog-db';
 const IDB_VERSION=1;
 const IDB_STORE='state';
@@ -1870,7 +1872,7 @@ function render(){
         const isLinkedExp=e.linkedExpenseId&&db.expenses.some(x=>x.id===e.linkedExpenseId);
         const isLinkedEv=db.events.some(ev=>ev.sourceEntryId===e.id||ev.id===e.linkedEventId);
         const winLabel=e.winCount===null?'未確定':`${e.winCount}枚（口）`;
-        return `<div class="card">
+        return `<div class="card swipe-shell" data-swipe-kind="entry" data-swipe-id="${esc(e.id)}"><div class="swipe-face">
           <div class="row" style="align-items:flex-start">
             <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
               <span class="badge ${statusClass(e.status)}">${esc(e.status)}</span>
@@ -1879,7 +1881,7 @@ function render(){
             </div>
             <small><i class="oshi-dot" style="background:${esc(getOshiColor(e.oshi))}"></i>${esc(e.oshi)}</small>
           </div>
-          <div style="font-size:18px;font-weight:700;margin:8px 0 4px">${esc(e.eventName)}</div>
+          ${detailTitle(e.eventName,"entry",e.id)}
           ${e.eventDate?`<small style="display:block;margin-bottom:6px">開催日：${esc(e.eventDate)}</small>`:''}
           <div class="date-list">
             ${e.applyStart?`<div><span class="muted">申込開始</span><span>${esc(fmtDateTime(e.applyStart))}</span></div>`:''}
@@ -1900,11 +1902,7 @@ function render(){
             }).join('')}
           </div>`:''}
           ${e.memo?`<p style="margin:8px 0 0;font-size:14px;white-space:pre-wrap">${esc(e.memo)}</p>`:''}
-          <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px">
-            <button type="button" class="sm" onclick="openEntryForm('${esc(e.id)}')">編集</button>
-            <button type="button" class="sm ghost" onclick="syncEntryToEvent('${esc(e.id)}')">${isLinkedEv?'予定を更新連携':'予定へ連携'}</button>
-            <button type="button" class="sm danger-btn" onclick="askDeleteEntry('${esc(e.id)}')">削除</button>
-          </div>
+          </div>${swipeDelete("entry",e.id)}
         </div>`;
       }).join(''):'<div class="card"><p class="muted" style="margin:0">該当するエントリーはありません</p></div>'}`;
   }else if(page===3){
@@ -2031,9 +2029,9 @@ function renderEventsPage(){
           <span class="badge" style="background:${l.color}22;color:#333;border-color:${l.color}">${esc(l.kind)}</span>
           <small><i class="oshi-dot" style="background:${esc(getOshiColor(l.entry.oshi))}"></i>${esc(l.entry.oshi)}</small>
         </div>
-        <div style="margin-top:4px;font-weight:700">${esc(l.entry.eventName)}</div>
+        ${detailTitle(l.entry.eventName,"entry",l.entry.id)}
         ${performanceDateHtml(l.entry.eventDate)}
-        <div style="margin-top:6px"><button type="button" class="sm ghost" onclick="go(2)">詳細を確認 →</button></div>
+
       </div>`).join('')}
     </div>`;
   }else{
@@ -2056,7 +2054,7 @@ function renderEventsPage(){
 
 function eventCardHtml(ev,compact){
   const oc=getOshiColor(ev.oshi);
-  return `<div class="${compact?'item':'card'}">
+  return `<div class="${compact?'item':'card'} swipe-shell" data-swipe-kind="event" data-swipe-id="${esc(ev.id)}"><div class="swipe-face">
     <div class="row" style="align-items:flex-start">
       <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">
         <span class="badge badge-ev">${esc(ev.attendStatus)}</span>
@@ -2065,7 +2063,7 @@ function eventCardHtml(ev,compact){
       </div>
       <small><i class="oshi-dot" style="background:${esc(oc)}"></i>${esc(ev.oshi)}</small>
     </div>
-    <div style="font-size:17px;font-weight:700;margin:6px 0 3px">${esc(ev.eventName)}</div>
+    ${detailTitle(ev.eventName,"event",ev.id)}
     <div class="muted" style="line-height:1.5">
       ${ev.eventDate?`開催日：${esc(ev.eventDate)} `:''}
       ${ev.venue?`／ 会場：${esc(ev.venue)}`:''}
@@ -2080,10 +2078,7 @@ function eventCardHtml(ev,compact){
     </div>`:''}
     ${ev.memoryMemo?`<div class="preview-box" style="margin-top:8px;padding:8px 10px"><small style="font-weight:700">思い出メモ</small><p style="margin:4px 0 0;font-size:13px;display:block;white-space:pre-wrap">${esc(ev.memoryMemo)}</p></div>`:''}
     ${ev.photos&&ev.photos.length?`<div class="photo-grid">${ev.photos.map(src=>`<div class="photo-item"><img src="${src}" alt="思い出写真" onclick="openImgPreview(this.src)"></div>`).join('')}</div>`:''}
-    <div style="margin-top:10px;display:flex;gap:8px">
-      <button type="button" class="sm" onclick="openEventForm('${esc(ev.id)}')">詳細を確認 →</button>
-      <button type="button" class="sm danger-btn" onclick="askDeleteEvent('${esc(ev.id)}')">削除</button>
-    </div>
+    </div>${swipeDelete("event",ev.id)}
   </div>`;
 }
 
@@ -2223,7 +2218,7 @@ function addExtraPerformance(){
   const row=document.createElement('div');row.className='preview-box extra-performance';
   const count=Number($('e-applyCount').value||1), mode=$('e-mode').value;
   const amount=mode==='total'?Number($('e-total').value||0):Number($('e-unitPrice').value||0)+Number($('e-fee').value||0);
-  row.innerHTML=`<label>公演名（空欄なら共通名）</label><input class="x-name"><label>開催日</label><input class="x-date" type="date"><label>会場（任意）</label><input class="x-venue"><label>開場時間（任意）</label><input class="x-open" type="time"><label>開演・開始時間（任意）</label><input class="x-start" type="time"><label>申込枚数（口数）</label><input class="x-count" type="number" min="1" step="1" value="${count}" required><label>金額入力方法</label><input type="hidden" class="x-mode"><div class="entry-switch"><button type="button" data-x-amount="total">まとめて入力</button><button type="button" data-x-amount="detail">内訳を入力</button></div><div class="x-total-box"><label>入力する金額</label><select class="x-basis"><option value="all">全枚数（全口数）の合計金額</option><option value="unit">1枚（1口）あたりの金額</option></select><label class="x-total-label">合計金額（手数料込み・円）</label><input class="x-total" type="number" min="0" step="1" value="${amount}"></div><div class="x-detail-box"><label>チケット単価（円）</label><input class="x-unit" type="number" min="0" step="1" value="${Number($('e-unitPrice').value||0)}"><label>手数料（1枚・1口分・円）</label><input class="x-fee" type="number" min="0" step="1" value="${Number($('e-fee').value||0)}"></div><button type="button" onclick="this.parentElement.remove();updateEntryCalcPreview()">この公演を削除</button>`;
+  row.innerHTML=`<label>公演名（空欄なら共通名）</label><input class="x-name"><label>開催日</label><input class="x-date" type="date"><label>会場（任意）</label><input class="x-venue" oninput="this.nextElementSibling.hidden=!this.value.trim()">${venueSearch("")}<label>開場時間（任意）</label><input class="x-open" type="time"><label>開演・開始時間（任意）</label><input class="x-start" type="time"><label>申込枚数（口数）</label><input class="x-count" type="number" min="1" step="1" value="${count}" required><label>金額入力方法</label><input type="hidden" class="x-mode"><div class="entry-switch"><button type="button" data-x-amount="total">まとめて入力</button><button type="button" data-x-amount="detail">内訳を入力</button></div><div class="x-total-box"><label>入力する金額</label><select class="x-basis"><option value="all">全枚数（全口数）の合計金額</option><option value="unit">1枚（1口）あたりの金額</option></select><label class="x-total-label">合計金額（手数料込み・円）</label><input class="x-total" type="number" min="0" step="1" value="${amount}"></div><div class="x-detail-box"><label>チケット単価（円）</label><input class="x-unit" type="number" min="0" step="1" value="${Number($('e-unitPrice').value||0)}"><label>手数料（1枚・1口分・円）</label><input class="x-fee" type="number" min="0" step="1" value="${Number($('e-fee').value||0)}"></div><button type="button" onclick="this.parentElement.remove();updateEntryCalcPreview()">この公演を削除</button>`;
   row.querySelector('.x-mode').value=mode;row.querySelector('.x-basis').value=mode==='total'?$('e-basis').value:'unit';
   const refresh=()=>{const t=row.querySelector('.x-mode').value==='total';row.querySelectorAll('[data-x-amount]').forEach(b=>{const on=b.dataset.xAmount===row.querySelector('.x-mode').value;b.classList.toggle('primary',on);b.setAttribute('aria-pressed',String(on));});row.querySelector('.x-total-label').textContent=row.querySelector('.x-basis').value==='all'?'合計金額（手数料込み・円）':'1枚（1口）あたりの金額（手数料込み・円）';row.querySelector('.x-total-box').hidden=!t;row.querySelector('.x-detail-box').hidden=t;refreshEntryFields()};
   row.querySelectorAll('[data-x-amount]').forEach(b=>b.addEventListener('click',()=>{row.querySelector('.x-mode').value=b.dataset.xAmount;refresh();}));
@@ -2313,7 +2308,7 @@ function openEntryForm(id){
       </div>
 
       <label>イベント開催日</label>
-      <input id="e-eventDate" type="date" value="${esc(e.eventDate)}"><label>会場（任意）</label><input id="e-venue" value="${esc(linked?linked.venue:e.venue||'')}"><div class="two-col"><div><label>開場時間（任意）</label><input id="e-open" type="time" value="${esc(linked?linked.openTime:e.openTime||'')}"></div><div><label>開演・開始時間（任意）</label><input id="e-start" type="time" value="${esc(linked?linked.startTime:e.startTime||'')}"></div></div>
+      <input id="e-eventDate" type="date" value="${esc(e.eventDate)}"><label>会場（任意）</label><input id="e-venue" value="${esc(linked?linked.venue:e.venue||'')}" oninput="this.nextElementSibling.hidden=!this.value.trim()">${venueSearch(linked?linked.venue:e.venue)}<div class="two-col"><div><label>開場時間（任意）</label><input id="e-open" type="time" value="${esc(linked?linked.openTime:e.openTime||'')}"></div><div><label>開演・開始時間（任意）</label><input id="e-start" type="time" value="${esc(linked?linked.startTime:e.startTime||'')}"></div></div>
 
       <div class="two-col">
         <div>
@@ -2383,7 +2378,7 @@ function openEntryForm(id){
 
 
       <p><button type="submit" class="primary">保存する</button></p>
-      <button type="button" onclick="go(2)">戻る</button>
+      ${id?`<p><button type="button" class="ghost" onclick="if(validateInputForm(this.form))submitEntry(true)">${linked?'予定を更新連携':'予定へ連携'}</button></p>`:''}<button type="button" onclick="go(2)">戻る</button>
     </form>
   </div>`;
 
@@ -2398,7 +2393,7 @@ function openEntryForm(id){
   try{scrollTo(0,0)}catch(err){}
 }
 
-function submitEntry(){
+function submitEntry(manualLink=false){
   const existing=db.entries.find(x=>x.id===editEntryId);
   const eventName=$('e-eventName').value.trim();
   const status=$('e-status').value;
@@ -2451,6 +2446,7 @@ function submitEntry(){
     linkedEventId:existing?existing.linkedEventId:null
   };
 
+  if(manualLink&&!entry.eventDate)return notify("開催日を入力してください");
   let toastMsg=editEntryId?'エントリーを更新しました':'エントリーを登録しました';
 
   if(entry.status==='支払済み'){
@@ -2484,7 +2480,7 @@ function submitEntry(){
   const eligible=['当選未払い','支払済み'].includes(entry.status)&&!!entry.eventDate;
   const linkedEvent=db.events.some(ev=>ev.sourceEntryId===entry.id||ev.id===entry.linkedEventId);
   if(['当選未払い','支払済み'].includes(entry.status)&&entryAutoChoice===true)db.autoEventMode='on';
-  if(eligible){upsertEntryEvent(entry);toastMsg=entry.status==='支払済み'?'支出・予定に連携しました':'予定に連携しました';}
+  if(eligible||manualLink){if(!entry.eventDate)return notify("開催日を入力してください");upsertEntryEvent(entry);toastMsg=entry.status==='支払済み'?'支出・予定に連携しました':'予定に連携しました';}
   db.entries=db.entries.filter(x=>x.id!==entry.id);
   db.entries.push(entry);
   extras.forEach(x=>db.entries.push({...entry,...x,id:uid(),actualAmount:null,winCount:null,linkedExpenseId:null,linkedEventId:null}));
@@ -2584,7 +2580,7 @@ function openEventForm(id){
       </div>
 
       <label>会場</label>
-      <input id="ev-venue" value="${esc(ev.venue)}" placeholder="例: 横浜アリーナ">
+      <input id="ev-venue" value="${esc(ev.venue)}" placeholder="例: 横浜アリーナ" oninput="this.nextElementSibling.hidden=!this.value.trim()">${venueSearch(ev.venue)}
 
       <div class="two-col">
         <div>
@@ -2982,6 +2978,17 @@ if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostn
 loadFromStorage(false);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&isDataLoaded){if(page===0)render();else updateIconBadge();}});
 setInterval(()=>{if(!document.hidden&&isDataLoaded)updateIconBadge();},60000);
+
+function detailTitle(name,kind,id){return `<button type="button" class="detail-title" data-detail-kind="${kind}" data-detail-id="${esc(id)}"><span>${esc(name)}</span><span aria-hidden="true">›</span></button>`;}
+function swipeDelete(kind,id){return `<button type="button" class="swipe-delete" data-delete-kind="${kind}" data-delete-id="${esc(id)}" tabindex="-1">削除</button>`;}
+function venueSearch(value){return `<div class="venue-search" ${String(value||'').trim()?'':'hidden'}><button type="button" class="sm ghost" onclick="searchVenue(this.parentElement.previousElementSibling.value)">Googleで検索 ↗</button></div>`;}
+function searchVenue(value){if(value.trim())window.open('https://www.google.com/search?q='+encodeURIComponent(value.trim()),'_blank','noopener,noreferrer');}
+function setSwipe(row,open){row.classList.toggle('swipe-open',open);const b=row.querySelector('.swipe-delete');if(b)b.tabIndex=open?0:-1;}
+let swipeStart=null, suppressSwipeClick=0;
+document.addEventListener('touchstart',e=>{const row=e.target.closest('.swipe-shell');if(e.touches.length!==1||!row){swipeStart=null;return;}const t=e.touches[0];swipeStart={row,x:t.clientX,y:t.clientY};},{passive:true});
+document.addEventListener('touchend',e=>{if(!swipeStart)return;const {row,x,y}=swipeStart;swipeStart=null;const t=e.changedTouches[0];if(!t)return;const dx=t.clientX-x,dy=t.clientY-y;if(Math.abs(dx)<45||Math.abs(dx)<Math.abs(dy)*1.4)return;suppressSwipeClick=Date.now()+350;document.querySelectorAll('.swipe-open').forEach(el=>setSwipe(el,false));setSwipe(row,dx<0);},{passive:true});
+document.addEventListener('touchcancel',()=>{swipeStart=null;},{passive:true});
+document.addEventListener('click',e=>{if(Date.now()<suppressSwipeClick){e.preventDefault();e.stopImmediatePropagation();return;}const del=e.target.closest('[data-delete-kind]');if(del){setSwipe(del.closest('.swipe-shell'),false);if(del.dataset.deleteKind==='entry')askDeleteEntry(del.dataset.deleteId);else askDeleteEvent(del.dataset.deleteId);return;}const title=e.target.closest('[data-detail-kind]');const opened=document.querySelector('.swipe-open');if(opened){setSwipe(opened,false);if(opened.contains(e.target))return;}if(title){if(title.dataset.detailKind==='entry'){if(page!==2)go(2);openEntryForm(title.dataset.detailId);}else openEventForm(title.dataset.detailId);}},true);
 </script>
 </body>
 </html>
