@@ -562,6 +562,7 @@
 .oshi-heading{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;padding:0;background:transparent;text-align:left;font:inherit;min-height:24px}.oshi-chevron{width:10px;height:10px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-right:5px}.oshi-chevron.up{transform:rotate(225deg)}.oshi-person{display:flex;align-items:center;gap:8px;flex:1;min-width:0}.oshi-person .oshi-dot{flex:none;margin:0}.oshi-add{width:100%;text-align:left;font-weight:bold;margin-top:12px;padding:12px}
 
 .swipe-shell{position:relative;overflow:hidden;touch-action:pan-y}.swipe-face{position:relative;z-index:1;transition:transform .18s ease;background:inherit}.swipe-shell.swipe-open .swipe-face{transform:translateX(-88px)}.swipe-delete{position:absolute;right:0;top:0;bottom:0;width:88px;background:#c93434;color:white;border:0;border-radius:0;z-index:0;visibility:hidden}.swipe-open .swipe-delete{visibility:visible}.detail-title{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;border:0;background:transparent;color:inherit;padding:0;margin:6px 0 4px;font-size:17px;font-weight:700;min-height:0;box-shadow:none}.detail-title span:first-child{min-width:0;overflow-wrap:anywhere}.detail-title span:last-child{color:#777;flex:none}.venue-search{text-align:right;margin-top:5px}.venue-search[hidden]{display:none}
+#expense-event-date{color:transparent!important;-webkit-text-fill-color:transparent!important;position:relative;z-index:1;background:transparent!important}#expense-event-date::-webkit-datetime-edit{opacity:0}.expense-date-display{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;color:#333;padding-right:30px}.date-clear-wrap:has(#expense-event-date) .date-clear{z-index:2}
 </style>
 </head>
 <body>
@@ -592,7 +593,7 @@
 // 定数・初期データ定義
 // =========================
 const $=id=>document.getElementById(id);
-const APP_VERSION='0.9.24';
+const APP_VERSION='0.9.25';
 const IDB_NAME='oshilog-db';
 const IDB_VERSION=1;
 const IDB_STORE='state';
@@ -908,13 +909,28 @@ function normalizeFanClub(fc){
   };
 }
 
+function expenseHasEventDate(cat){return ['チケット','特典会'].includes(cat);}
+function normalizeExpense(r,entries){
+  const linked=entries.find(e=>e.linkedExpenseId===r.id);
+  const out={...r};
+  if(!Object.prototype.hasOwnProperty.call(out,'eventDate')){
+    out.eventDate='';
+    if(expenseHasEventDate(out.cat)&&linked){
+      const memo=String(out.memo||'');
+      const match=memo.match(/^開催日[:：]\s*(\d{4}-\d{2}-\d{2})(?:\r?\n|$)/);
+      out.eventDate=linked.eventDate||(match?match[1]:'');
+      if(match)out.memo=memo.slice(match[0].length);
+    }
+  }
+  return out;
+}
 function normalizeDb(raw){
   const base=fresh();
   if(!raw||typeof raw!=='object')return base;
   return {
     schemaVersion:1,
     appVersion:APP_VERSION,
-    expenses:Array.isArray(raw.expenses)?raw.expenses:[],
+    expenses:Array.isArray(raw.expenses)?raw.expenses.map(r=>normalizeExpense(r,Array.isArray(raw.entries)?raw.entries:[])):[],
     oshis:Array.isArray(raw.oshis)?raw.oshis.map(o=>({
       name:String(o.name||''),
       group:String(o.group||''),
@@ -1838,7 +1854,8 @@ function render(){
             ${detailTitle(r.name,"expense",r.id)}
             <b>${yen(r.amount)}</b>
             <small>${esc(r.pay)} ${esc(r.bill)}</small>
-            ${r.memo?`<p class="muted" style="margin:6px 0;line-height:1.5">${esc(r.memo)}</p>`:''}
+            ${expenseHasEventDate(r.cat)&&r.eventDate?`<div class="muted" style="line-height:1.5">開催日：${esc(r.eventDate.replace(/-/g,"/"))}</div>`:''}
+            ${r.memo?`<p class="muted" style="margin:6px 0;line-height:1.5;white-space:pre-wrap">${esc(r.memo)}</p>`:''}
             </div>${swipeDelete("expense",r.id)}
           </div>`
         ).join('')||'<p class="muted">記録なし</p>'}
@@ -2121,6 +2138,11 @@ function refreshExpenseBill(){
   bill.innerHTML=expenseBillOptions($('date').value,valid.includes(selected)?selected:'');
 }
 
+function refreshExpenseCategory(){
+  const show=expenseHasEventDate($('cat').value);
+  $('expense-event-date-box').hidden=!show;
+  $('expense-entry-hint').hidden=!show||db.entries.some(e=>e.linkedExpenseId===editExpenseId);
+}
 function openExpenseForm(id){
   editExpenseId=id||null;
   const r=db.expenses.find(x=>x.id===id)||{date:localDate(),name:'',amount:'',cat:'グッズ',oshi:'指定なし',pay:pays[0],bill:'',memo:''};
@@ -2134,9 +2156,13 @@ function openExpenseForm(id){
       <label>購入内容</label>
       <input id="name" required value="${esc(r.name)}">
       <label>カテゴリー</label>
-      <select id="cat" onchange="$('expense-entry-hint').hidden=!['チケット','特典会'].includes(this.value)">${opt(cats,r.cat)}</select>
-      <div id="expense-entry-hint" ${['チケット','特典会'].includes(r.cat)?'':'hidden'} style="margin-top:8px;padding:12px;border:1px solid #ddd8ce;border-radius:10px;background:#f7f6f2;font-size:13px;line-height:1.6">
+      <select id="cat" onchange="refreshExpenseCategory()">${opt(cats,r.cat)}</select>
+      <div id="expense-entry-hint" ${expenseHasEventDate(r.cat)&&!db.entries.some(e=>e.linkedExpenseId===r.id)?'':'hidden'} style="margin-top:8px;padding:12px;border:1px solid #ddd8ce;border-radius:10px;background:#f7f6f2;font-size:13px;line-height:1.6">
         <b>抽選管理に登録していますか？</b><br>抽選管理に登録済みの場合は、そちらで「支払済み」にすると支出に自動反映されます。
+      </div>
+      <div id="expense-event-date-box" ${expenseHasEventDate(r.cat)?'':'hidden'}>
+        <label>開催日（任意）</label>
+        <input id="expense-event-date" type="date" lang="ja-JP" value="${esc(r.eventDate||'')}">
       </div>
       <label>対象の推し</label>
       <select id="oshi">${opt(['指定なし',...db.oshis.map(o=>o.name)],r.oshi)}</select>
@@ -2153,6 +2179,11 @@ function openExpenseForm(id){
     </form>
   </div>`;
   installDateClear($('main'));
+  const dateField=$('expense-event-date');
+  const display=document.createElement('span');display.className='expense-date-display';display.setAttribute('aria-hidden','true');
+  dateField.parentElement.appendChild(display);
+  const updateDate=()=>{display.textContent=dateField.value?dateField.value.replace(/-/g,'/'):'未設定';};
+  dateField.addEventListener('input',updateDate);dateField.addEventListener('change',updateDate);updateDate();
   try{scrollTo(0,0)}catch(e){}
 }
 
@@ -2166,6 +2197,7 @@ function submitExpense(){
     oshi:$('oshi').value,
     pay:$('pay').value,
     bill:$('pay').value===pays[0]?$('bill').value:'',
+    eventDate:expenseHasEventDate($('cat').value)?$('expense-event-date').value:'',
     memo:$('memo').value
   };
   if(!r.name||!Number.isSafeInteger(r.amount)||r.amount<0)return notify('入力内容を確認してください');
@@ -2449,12 +2481,13 @@ function submitEntry(manualLink=false){
 
   if(entry.status==='支払済み'){
     const winAmount=entryWinCost(entry)!==null?entryWinCost(entry):entryMaxCost(entry);
-    const expenseMemo=[entry.eventDate?`開催日: ${entry.eventDate}`:'',entry.memo].filter(Boolean).join('\n');
+    const expenseMemo=entry.memo;
     const linked=entry.linkedExpenseId?db.expenses.find(x=>x.id===entry.linkedExpenseId):null;
     if(linked){
       linked.name=`[抽選] ${entry.eventName}`;
       linked.amount=winAmount;
       linked.oshi=entry.oshi;
+      linked.eventDate=entry.eventDate;
       linked.memo=expenseMemo;
       toastMsg='連携済みの支出データを更新しました';
     }else{
@@ -2468,6 +2501,7 @@ function submitEntry(manualLink=false){
         oshi:entry.oshi,
         pay:'クレジットカード',
         bill:'',
+        eventDate:entry.eventDate,
         memo:expenseMemo
       });
       entry.linkedExpenseId=newExpId;
