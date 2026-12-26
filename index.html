@@ -592,7 +592,7 @@
 // 定数・初期データ定義
 // =========================
 const $=id=>document.getElementById(id);
-const APP_VERSION='0.9.23';
+const APP_VERSION='0.9.24';
 const IDB_NAME='oshilog-db';
 const IDB_VERSION=1;
 const IDB_STORE='state';
@@ -1838,7 +1838,7 @@ function render(){
             ${detailTitle(r.name,"expense",r.id)}
             <b>${yen(r.amount)}</b>
             <small>${esc(r.pay)} ${esc(r.bill)}</small>
-            ${r.memo?`<p style="margin:6px 0">${esc(r.memo)}</p>`:''}
+            ${r.memo?`<p class="muted" style="margin:6px 0;line-height:1.5">${esc(r.memo)}</p>`:''}
             </div>${swipeDelete("expense",r.id)}
           </div>`
         ).join('')||'<p class="muted">記録なし</p>'}
