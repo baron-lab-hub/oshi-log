@@ -548,7 +548,7 @@
     padding: 36px 20px;
     color: #555;
   }
-[hidden]{display:none!important}.entry-required{background:#fff0f0!important;border-color:#e9a4a4!important;color:#292020!important}.entry-mark{font-size:11px;margin-left:8px;color:#777}.entry-mark.req{color:#c52b3b;font-weight:bold}.entry-unknown{display:flex;align-items:center;gap:6px;font-size:12px}.entry-unknown input{width:auto!important;margin:0!important}details summary{cursor:pointer;padding:12px 0}
+[hidden]{display:none!important}.entry-required{background:#fff0f0!important;border-color:#e9a4a4!important;color:#292020!important}.entry-mark{font-size:11px;margin-left:8px;color:#777}.entry-mark.req{color:#c52b3b;font-weight:bold}.entry-unknown{display:flex;align-items:center;gap:6px;font-size:12px}.entry-unknown input{width:auto!important;margin:0!important}input[type="datetime-local"]:disabled{background:#eee!important;color:#888!important;opacity:1}details summary{cursor:pointer;padding:12px 0}
 .entry-switch{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:8px;align-items:stretch}.entry-switch>button{width:100%;min-width:0;margin:0;white-space:normal;padding:10px 4px;font-size:14px}
 
   .chips { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; overflow:visible; padding:0; }
@@ -593,7 +593,7 @@
 // 定数・初期データ定義
 // =========================
 const $=id=>document.getElementById(id);
-const APP_VERSION='0.9.25';
+const APP_VERSION='0.9.26';
 const IDB_NAME='oshilog-db';
 const IDB_VERSION=1;
 const IDB_STORE='state';
@@ -1827,7 +1827,7 @@ function render(){
         </div>
         <small style="display:block;margin-top:8px;font-weight:700">直近の期限</small>
         ${deadlines.length?deadlines.map(d=>
-          `<div class="deadline-item" onclick="entryFilter='すべて';go(2)">
+          `<div class="deadline-item" onclick="entryFilter='すべて';go(2);openEntryForm('${esc(d.id)}')">
             <div class="row">
               <span class="badge ${d.badge}">${esc(d.type)}</span>
               <small>${esc(fmtDateTime(d.dt))}</small>
@@ -2279,6 +2279,27 @@ function updateEntryCalcPreview(){
     $('e-actual').placeholder=estimate===null?'自動計算':String(estimate);
   }
 }
+const zeroMoneySelector='#e-total,#e-unitPrice,#e-fee,#e-actual,.x-total,.x-unit,.x-fee,#amount,#budget,#fc-fee,[id^="fced-fee-"]';
+document.addEventListener('focusin',event=>{
+  const el=event.target;
+  if(el.matches(zeroMoneySelector)&&el.value==='0'){
+    el.dataset.zeroCleared='1';el.value='';
+  }
+});
+document.addEventListener('focusout',event=>{
+  const el=event.target;
+  if(el.dataset.zeroCleared==='1'){
+    delete el.dataset.zeroCleared;
+    if(el.value===''){el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}));}
+  }
+});
+function syncEntryUnknownOnDateInput(event){
+  const el=event.target;
+  if(!['e-applyStart','e-applyEnd','e-resultDate','e-payDue'].includes(el.id)||!el.value)return;
+  const u=$(el.id+'-unknown');if(u&&u.checked){u.checked=false;refreshEntryFields();}
+}
+document.addEventListener('input',syncEntryUnknownOnDateInput);
+document.addEventListener('change',syncEntryUnknownOnDateInput);
 function refreshEntryFields(){
   const status=$('e-status').value, planned=status==='申込予定', waiting=status==='抽選待ち', won=['当選未払い','支払済み'].includes(status), total=$('e-mode').value==='total';
   function field(id,visible,required=false,undated=false){
@@ -2289,7 +2310,7 @@ function refreshEntryFields(){
     el.classList.toggle('entry-required',el.required&&!el.value.trim());
     let mark=label.querySelector('.entry-mark');if(!mark){mark=document.createElement('span');mark.className='entry-mark';label.appendChild(mark);}
     mark.textContent=required?'必須':'任意';mark.classList.toggle('req',required);
-    if(undated){const u=$(id+'-unknown');u.parentElement.hidden=!visible;el.disabled=u.checked;}
+    if(undated){const u=$(id+'-unknown');u.parentElement.hidden=!visible;if(u.checked)el.value='';el.disabled=u.checked;}
   }
   field('e-eventName',true,true);field('e-status',true,true);field('e-oshi',true);field('e-eventDate',true);
   field('e-applyStart',planned,planned,true);field('e-applyEnd',planned,planned,true);field('e-resultDate',planned||waiting,waiting,true);field('e-payDue',planned||waiting||status==='当選未払い',status==='当選未払い',true);
@@ -2324,7 +2345,7 @@ function openEntryForm(id){
     <form novalidate onsubmit="event.preventDefault();if(validateInputForm(this))submitEntry()">
       ${id?'':`<label>登録方法</label><input type="hidden" id="e-performance-mode" value="single"><div class="entry-switch"><button type="button" class="primary" data-performance="single" aria-pressed="true" onclick="$('e-performance-mode').value='single';togglePerformanceMode();refreshEntryFields()">単独公演</button><button type="button" data-performance="multi" aria-pressed="false" onclick="$('e-performance-mode').value='multi';togglePerformanceMode();refreshEntryFields()">複数公演</button></div>`}
       <label>イベント名</label>
-      <input id="e-eventName" required value="${esc(e.eventName)}" placeholder="例: 1st Anniversary Live">
+      <input id="e-eventName" required value="${esc(e.eventName)}">
 
       <div class="two-col">
         <div>
@@ -2598,7 +2619,7 @@ function openEventForm(id){
     <h2>${id?'イベント編集・思い出記録':'イベント登録'}</h2>
     <form novalidate onsubmit="event.preventDefault();if(validateInputForm(this))submitEvent()">
       <label>イベント名</label>
-      <input id="ev-name" required value="${esc(ev.eventName)}" placeholder="例: 1st Anniversary Live">
+      <input id="ev-name" required value="${esc(ev.eventName)}">
 
       <div class="two-col">
         <div>
