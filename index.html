@@ -51,7 +51,8 @@
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+      --scroll-top-space: calc(env(safe-area-inset-top, 0px) + 12px);
+      padding-top: var(--scroll-top-space);
     }
     body::before {
       content: "";
@@ -59,7 +60,7 @@
       top: 0;
       left: 0;
       right: 0;
-      height: calc(env(safe-area-inset-top, 0px) + 12px);
+      height: var(--scroll-top-space);
       background: #faf8f4;
       pointer-events: none;
       z-index: 21;
@@ -82,6 +83,16 @@
       inset: auto;
     }
     body > #toast { top: calc(16px + env(safe-area-inset-top, 0px)); }
+  }
+
+
+  /* iOS installed web apps apply a native blur below the status bar.
+     Keep the scroll pane below that region, without changing other browsers. */
+  @supports (-webkit-touch-callout: none) {
+    @media (display-mode: standalone) and (max-width: 768px) and (orientation: portrait) {
+      body { --scroll-top-space: max(96px, calc(env(safe-area-inset-top, 0px) + 36px)); }
+      body > #toast { top: calc(var(--scroll-top-space) + 8px); }
+    }
   }
 
 
@@ -636,7 +647,7 @@
 // 定数・初期データ定義
 // =========================
 const $=id=>document.getElementById(id);
-const APP_VERSION='0.9.28';
+const APP_VERSION='0.9.29';
 const IDB_NAME='oshilog-db';
 const IDB_VERSION=1;
 const IDB_STORE='state';
