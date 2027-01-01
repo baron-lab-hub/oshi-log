@@ -90,7 +90,7 @@
      Keep the scroll pane below that region, without changing other browsers. */
   @supports (-webkit-touch-callout: none) {
     @media (display-mode: standalone) and (max-width: 768px) and (orientation: portrait) {
-      body { --scroll-top-space: max(96px, calc(env(safe-area-inset-top, 0px) + 36px)); }
+      body { --scroll-top-space: calc(env(safe-area-inset-top, 0px) + 26px); }
       body > #toast { top: calc(var(--scroll-top-space) + 8px); }
     }
   }
@@ -647,7 +647,7 @@
 // 定数・初期データ定義
 // =========================
 const $=id=>document.getElementById(id);
-const APP_VERSION='0.9.29';
+const APP_VERSION='0.9.30';
 const IDB_NAME='oshilog-db';
 const IDB_VERSION=1;
 const IDB_STORE='state';
