@@ -42,6 +42,29 @@
   small { color: #666; }
   main { padding-top: max(12px, env(safe-area-inset-top)); padding-bottom: 112px; }
 
+  /* Keep the iPhone status-bar area outside the scrolling content. */
+  @media (max-width: 768px), (display-mode: standalone) {
+    html { height: 100%; overflow: hidden; }
+    body {
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    main {
+      height: 100%;
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior-y: contain;
+      -webkit-overflow-scrolling: touch;
+      padding-top: 12px;
+      padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+      scroll-padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+    }
+    #toast { top: calc(16px + env(safe-area-inset-top, 0px)); }
+  }
+
+
   .card {
     width: 100%;
     max-width: 100%;
@@ -513,7 +536,7 @@
     display: none;
     align-items: center;
     justify-content: center;
-    padding: 16px;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
     z-index: 90;
   }
   #modal-backdrop.open, #img-backdrop.open { display: flex; }
@@ -593,7 +616,7 @@
 // 定数・初期データ定義
 // =========================
 const $=id=>document.getElementById(id);
-const APP_VERSION='0.9.26';
+const APP_VERSION='0.9.27';
 const IDB_NAME='oshilog-db';
 const IDB_VERSION=1;
 const IDB_STORE='state';
@@ -1235,7 +1258,7 @@ function go(p){
   budgetInputVisibleInHidden=false;
   render();
   installDateClear($('main'));
-  try{scrollTo(0,0)}catch(e){}
+  try{$('main').scrollTop=0;window.scrollTo(0,0)}catch(e){}
 }
 
 function selectEntryFilter(status){
@@ -2184,7 +2207,7 @@ function openExpenseForm(id){
   dateField.parentElement.appendChild(display);
   const updateDate=()=>{display.textContent=dateField.value?dateField.value.replace(/-/g,'/'):'未設定';};
   dateField.addEventListener('input',updateDate);dateField.addEventListener('change',updateDate);updateDate();
-  try{scrollTo(0,0)}catch(e){}
+  try{$('main').scrollTop=0;window.scrollTo(0,0)}catch(e){}
 }
 
 function submitExpense(){
@@ -2441,7 +2464,7 @@ function openEntryForm(id){
   updateEntryMode();
   $('main').querySelector('form').addEventListener('input',event=>{const el=event.target;if(el.matches('input,select,textarea'))el.classList.toggle('entry-required',el.required&&!el.disabled&&!el.value.trim());});
   installDateClear($('main'));
-  try{scrollTo(0,0)}catch(err){}
+  try{$('main').scrollTop=0;window.scrollTo(0,0)}catch(err){}
 }
 
 function submitEntry(manualLink=false){
@@ -2691,7 +2714,7 @@ function openEventForm(id){
   }
   renderTempPhotos();
   installDateClear($('main'));
-  try{scrollTo(0,0)}catch(err){}
+  try{$('main').scrollTop=0;window.scrollTo(0,0)}catch(err){}
 }
 
 function renderTempPhotos(){
