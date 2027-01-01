@@ -42,26 +42,46 @@
   small { color: #666; }
   main { padding-top: max(12px, env(safe-area-inset-top)); padding-bottom: 112px; }
 
-  /* Keep the iPhone status-bar area outside the scrolling content. */
+  /* Keep status area and bottom navigation outside the scrolling pane. */
   @media (max-width: 768px), (display-mode: standalone) {
     html { height: 100%; overflow: hidden; }
     body {
       height: 100vh;
       height: 100dvh;
       overflow: hidden;
-      padding-top: env(safe-area-inset-top, 0px);
+      display: flex;
+      flex-direction: column;
+      padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: calc(env(safe-area-inset-top, 0px) + 12px);
+      background: #faf8f4;
+      pointer-events: none;
+      z-index: 21;
     }
     main {
-      height: 100%;
+      flex: 1 1 0;
+      min-height: 0;
+      height: auto;
       overflow-x: hidden;
       overflow-y: auto;
       overscroll-behavior-y: contain;
-      -webkit-overflow-scrolling: touch;
-      padding-top: 12px;
-      padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
-      scroll-padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+      clip-path: inset(0);
+      padding-top: 0;
+      padding-bottom: 8px;
+      scroll-padding-bottom: 16px;
     }
-    #toast { top: calc(16px + env(safe-area-inset-top, 0px)); }
+    #nav {
+      flex: 0 0 auto;
+      position: relative;
+      inset: auto;
+    }
+    body > #toast { top: calc(16px + env(safe-area-inset-top, 0px)); }
   }
 
 
@@ -616,7 +636,7 @@
 // 定数・初期データ定義
 // =========================
 const $=id=>document.getElementById(id);
-const APP_VERSION='0.9.27';
+const APP_VERSION='0.9.28';
 const IDB_NAME='oshilog-db';
 const IDB_VERSION=1;
 const IDB_STORE='state';

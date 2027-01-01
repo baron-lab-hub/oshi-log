@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oshilog-shell-v0.9.27-icon2';
+const CACHE_NAME = 'oshilog-shell-v0.9.28-icon2';
 const ASSETS = ['./','./index.html','./manifest.json','./icon-180.png','./icon-192.png','./icon-512.png','./manifest.json?v=2','./icon-180.png?v=2','./icon-192.png?v=2','./icon-512.png?v=2'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS.map(url => new Request(url,{cache:'reload'})))).then(()=>self.skipWaiting()));
